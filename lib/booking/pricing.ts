@@ -93,12 +93,6 @@ export function requoteTour(current: Quote, pricePerPerson: number, guests: numb
 
 // ─── Stays ──────────────────────────────────────────────────────────────────
 
-/** Friday and Saturday nights are charged at the weekend rate. */
-export function isWeekendNight(date: DateString): boolean {
-  const day = weekday(date);
-  return day === 5 || day === 6;
-}
-
 /** The active season covering a date; when several overlap, the one that started last wins. */
 export function seasonFor(date: DateString, seasons: readonly Season[], kind: BookingKind): Season | null {
   const matches = seasons.filter(
@@ -117,13 +111,13 @@ export function applySeason(amount: number, season: Season | null): number {
   return Math.max(0, Math.round((amount * (1 + season.adjustmentPct / 100)) / 10) * 10);
 }
 
-type RatedCabin = Pick<Cabin, "id" | "rateWeekday" | "rateWeekend">;
+type RatedCabin = Pick<Cabin, "id" | "rates">;
 
-/** Price of one night: a day override wins, otherwise base rate adjusted by the season. */
+/** Price of one night: a day override wins, otherwise that weekday's rate adjusted by the season. */
 export function nightlyRate(cabin: RatedCabin, date: DateString, seasons: readonly Season[], cabinDays: readonly CabinDay[]): number {
   const override = cabinDays.find((day) => day.cabinId === cabin.id && day.date === date);
   if (override && override.price !== null) return override.price;
-  const base = isWeekendNight(date) ? cabin.rateWeekend : cabin.rateWeekday;
+  const base = cabin.rates[weekday(date)] ?? 0;
   return applySeason(base, seasonFor(date, seasons, "stay"));
 }
 
@@ -184,4 +178,22 @@ export function withAdjustment(quote: Quote, adjustment: Adjustment | null, tax:
   const lines = quote.lines.filter((line) => line.kind !== "adjustment" && line.kind !== "tax" && line.kind !== "reschedule_fee");
   const fees = quote.lines.filter((line) => line.kind === "reschedule_fee").reduce((sum, line) => sum + line.amount, 0);
   return finalize(lines, { extraFees: fees, adjustments: adjustment && adjustment.amount !== 0 ? [adjustmentLine(adjustment)] : [], tax });
+}
+
+export interface RateGroup {
+  /** First and last weekday of the run (0 = Sunday). Equal for a single day. */
+  from: number;
+  to: number;
+  rate: number;
+}
+
+/** A cabin's week as runs of consecutive days with the same rate: Sun–Thu 1,800 · Fri–Sat 2,800. */
+export function rateGroups(rates: readonly number[]): RateGroup[] {
+  const groups: RateGroup[] = [];
+  rates.slice(0, 7).forEach((rate, day) => {
+    const last = groups.at(-1);
+    if (last && last.rate === rate) last.to = day;
+    else groups.push({ from: day, to: day, rate });
+  });
+  return groups;
 }

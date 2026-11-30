@@ -22,6 +22,42 @@ async function save(table: string, id: string, values: Record<string, unknown>):
   return (data as { id: string }).id;
 }
 
+/** New rows go to the end of their list. */
+async function atTheEnd(table: string, id: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (id) return values;
+  const last = await db().from(table).select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  return { ...values, sort_order: ((last.data as { sort_order: number } | null)?.sort_order ?? 0) + 1 };
+}
+
+/** Lists that staff can reorder, and the page each one is shown on. */
+const SORTABLE: Record<string, string> = {
+  tours: "/tours",
+  cabins: "/cabanas",
+  addons: "/extras",
+  reviews: "/contenido/opiniones",
+  faqs: "/contenido/preguntas",
+};
+
+/** Moves a row one place up or down in its list and renumbers the list 1…n. */
+export async function moveItem(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const table = str(formData, "table");
+  const page = SORTABLE[table];
+  if (!page) redirect(adminPath());
+
+  const { data, error } = await db().from(table).select("id").order("sort_order").order("created_at");
+  if (error) throw new Error(`[db] reorder ${table}: ${error.message}`);
+  const ids = (data as { id: string }[]).map((row) => row.id);
+  const from = ids.indexOf(str(formData, "id"));
+  const to = from + (str(formData, "direction") === "up" ? -1 : 1);
+  if (from >= 0 && to >= 0 && to < ids.length) {
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    await Promise.all(ids.map((id, index) => db().from(table).update({ sort_order: index + 1 }).eq("id", id)));
+    updateTag(CATALOG_TAG);
+  }
+  redirect(adminPath(page));
+}
+
 /** Deletes a row; rows referenced by bookings are protected by foreign keys. */
 async function remove(table: string, id: string): Promise<boolean> {
   const { error } = await db().from(table).delete().eq("id", id);
@@ -54,7 +90,7 @@ export async function saveTour(formData: FormData): Promise<void> {
   if (!name.es || !slug) redirect(`${formUrl}?error=invalid`);
 
   const days = Math.max(1, int(formData, "days", 1));
-  const saved = await save("tours", id, {
+  const values = {
     slug,
     status: oneOf(str(formData, "status"), ["draft", "published", "archived"] as const, "draft"),
     location: str(formData, "location") || "agua-verde",
@@ -70,13 +106,12 @@ export async function saveTour(formData: FormData): Promise<void> {
     base_price: Math.max(0, int(formData, "basePrice")),
     max_guests: Math.max(1, int(formData, "maxGuests", 10)),
     season_months: intList(formData, "seasonMonths").filter((month) => month >= 1 && month <= 12),
-    departure_weekdays: intList(formData, "departureWeekdays").filter((day) => day >= 0 && day <= 6),
     min_age: Math.max(0, int(formData, "minAge")),
     image: str(formData, "image"),
     gallery: strList(formData, "gallery"),
-    sort_order: int(formData, "sortOrder"),
     updated_at: new Date().toISOString(),
-  });
+  };
+  const saved = await save("tours", id, await atTheEnd("tours", id, values));
   if (!saved) redirect(`${formUrl}?error=invalid&detail=${encodeURIComponent("Ya existe un tour con esa dirección (slug).")}`);
 
   updateTag(CATALOG_TAG);
@@ -101,7 +136,7 @@ export async function saveCabin(formData: FormData): Promise<void> {
   const formUrl = id ? adminPath(`/cabanas/${id}`) : adminPath("/cabanas/nueva");
   if (!name.es || !slug) redirect(`${formUrl}?error=invalid`);
 
-  const saved = await save("cabins", id, {
+  const values = {
     slug,
     location: str(formData, "location") || "agua-verde",
     name,
@@ -110,14 +145,13 @@ export async function saveCabin(formData: FormData): Promise<void> {
     bed_type: str(formData, "bedType", 40) || "queen",
     capacity: Math.max(1, int(formData, "capacity", 2)),
     has_bathroom: bool(formData, "hasBathroom"),
-    rate_weekday: Math.max(0, int(formData, "rateWeekday")),
-    rate_weekend: Math.max(0, int(formData, "rateWeekend")),
+    nightly_rates: Array.from({ length: 7 }, (_, day) => Math.max(0, int(formData, `rate_${day}`))),
     image: str(formData, "image"),
     gallery: strList(formData, "gallery"),
     is_active: bool(formData, "isActive"),
-    sort_order: int(formData, "sortOrder"),
     updated_at: new Date().toISOString(),
-  });
+  };
+  const saved = await save("cabins", id, await atTheEnd("cabins", id, values));
   if (!saved) redirect(`${formUrl}?error=invalid&detail=${encodeURIComponent("Ya existe una cabaña con ese identificador.")}`);
 
   updateTag(CATALOG_TAG);
@@ -181,10 +215,9 @@ export async function saveAddon(formData: FormData): Promise<void> {
     unit: oneOf(str(formData, "unit"), ["person", "booking", "night", "person_night"] as const, "person"),
     applies_to: oneOf(str(formData, "appliesTo"), ["stay", "tour", "both"] as const, "both"),
     is_active: bool(formData, "isActive"),
-    sort_order: int(formData, "sortOrder"),
   };
   // New add-ons get a unique slug from their name.
-  const saved = await save("addons", id, id ? values : { ...values, slug: `${slugify(name.es)}-${Date.now().toString(36)}` });
+  const saved = await save("addons", id, id ? values : await atTheEnd("addons", id, { ...values, slug: `${slugify(name.es)}-${Date.now().toString(36)}` }));
   updateTag(CATALOG_TAG);
   redirect(saved ? adminPath(`/extras?ok=${id ? "saved" : "created"}`) : adminPath("/extras?error=invalid"));
 }
@@ -202,7 +235,7 @@ export async function saveReview(formData: FormData): Promise<void> {
 
   const name = str(formData, "name", 120);
   if (!name) redirect(adminPath("/contenido/opiniones?error=invalid"));
-  await save("reviews", id, {
+  const values = {
     name,
     origin: localized(formData, "origin"),
     quote: localized(formData, "quote"),
@@ -210,8 +243,8 @@ export async function saveReview(formData: FormData): Promise<void> {
     photo: str(formData, "photo"),
     tour_id: str(formData, "tourId") || null,
     is_published: bool(formData, "isPublished"),
-    sort_order: int(formData, "sortOrder"),
-  });
+  };
+  await save("reviews", id, await atTheEnd("reviews", id, values));
   updateTag(CATALOG_TAG);
   redirect(adminPath(`/contenido/opiniones?ok=${id ? "saved" : "created"}`));
 }
@@ -227,12 +260,8 @@ export async function saveFaq(formData: FormData): Promise<void> {
 
   const question = localized(formData, "question");
   if (!question.es) redirect(adminPath("/contenido/preguntas?error=invalid"));
-  await save("faqs", id, {
-    question,
-    answer: localized(formData, "answer"),
-    is_published: bool(formData, "isPublished"),
-    sort_order: int(formData, "sortOrder"),
-  });
+  const values = { question, answer: localized(formData, "answer"), is_published: bool(formData, "isPublished") };
+  await save("faqs", id, await atTheEnd("faqs", id, values));
   updateTag(CATALOG_TAG);
   redirect(adminPath(`/contenido/preguntas?ok=${id ? "saved" : "created"}`));
 }

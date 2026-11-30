@@ -15,6 +15,8 @@ import { adminPath } from "@/lib/admin/paths";
 
 export const metadata: Metadata = { title: "Cabaña" };
 
+const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
 /** Edits a cabin, or creates one when the id is "nueva". */
 export default function CabinPage({ params, searchParams }: PageProps<"/admin/cabanas/[id]">) {
   return (
@@ -78,17 +80,16 @@ async function CabinEditor({ params, searchParams }: { params: Promise<{ id: str
             </div>
           </Section>
 
-          <Section title="Tarifas por noche (MXN)" hint="Tarifa base de la cabaña. Las temporadas la ajustan por porcentaje y el calendario permite precios especiales por día.">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Domingo a jueves">
-                <input name="rateWeekday" inputMode="numeric" required defaultValue={cabin?.rateWeekday ?? ""} className="field" />
-              </Field>
-              <Field label="Viernes y sábado">
-                <input name="rateWeekend" inputMode="numeric" required defaultValue={cabin?.rateWeekend ?? ""} className="field" />
-              </Field>
-              <Field label="Orden en el sitio">
-                <input type="number" name="sortOrder" defaultValue={cabin?.sortOrder ?? 0} className="field" />
-              </Field>
+          <Section
+            title="Tarifas por noche (MXN)"
+            hint="Un precio para cada día de la semana, según la noche que se duerme. Las temporadas los ajustan por porcentaje y en el calendario puedes poner un precio especial a fechas concretas."
+          >
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+              {WEEKDAYS.map((label, day) => (
+                <Field key={day} label={label}>
+                  <input name={`rate_${day}`} inputMode="numeric" required defaultValue={cabin?.rates[day] ?? ""} className="field" />
+                </Field>
+              ))}
             </div>
           </Section>
 

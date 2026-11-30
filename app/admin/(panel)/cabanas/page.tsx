@@ -3,9 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Empty, Flash, money, PageHeader, Pill, Skeleton, td, th } from "@/components/admin/ui";
+import { Reorder } from "@/components/admin/Reorder";
 import { requireAdmin } from "@/lib/admin/auth";
+import { rateGroups } from "@/lib/booking/pricing";
 import { getCatalog } from "@/lib/catalog/queries";
 import { locations } from "@/lib/content/locations";
+import { weekdayRange } from "@/lib/i18n/format";
 import { tr } from "@/lib/i18n/localized";
 import { adminPath } from "@/lib/admin/paths";
 
@@ -14,7 +17,7 @@ export const metadata: Metadata = { title: "Cabañas" };
 export default function CabinsPage({ searchParams }: PageProps<"/admin/cabanas">) {
   return (
     <>
-      <PageHeader title="Cabañas" subtitle="Cada cabaña se reserva por noche. Las tarifas base se ajustan con temporadas y precios especiales del calendario.">
+      <PageHeader title="Cabañas" subtitle="Cada cabaña se reserva por noche. El orden de esta lista es el orden en que aparecen en el sitio.">
         <Link href={adminPath("/cabanas/nueva")} className="btn btn-primary btn-sm">
           + Nueva cabaña
         </Link>
@@ -40,7 +43,7 @@ async function CabinList({ searchParams }: { searchParams: Promise<Record<string
           <table className="w-full text-sm">
             <thead className="border-b border-line">
               <tr>
-                {["", "Cabaña", "Ubicación", "Capacidad", "Dom – jue", "Vie – sáb", "Estado"].map((heading, i) => (
+                {["Orden", "", "Cabaña", "Ubicación", "Capacidad", "Tarifas por noche", "Estado"].map((heading, i) => (
                   <th key={i} className={th}>
                     {heading}
                   </th>
@@ -48,8 +51,11 @@ async function CabinList({ searchParams }: { searchParams: Promise<Record<string
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {cabins.map((cabin) => (
+              {cabins.map((cabin, index) => (
                 <tr key={cabin.id}>
+                  <td className={`${td} w-28`}>
+                    <Reorder table="cabins" id={cabin.id} position={index + 1} total={cabins.length} />
+                  </td>
                   <td className={`${td} w-16`}>{cabin.image && <img src={cabin.image} alt="" loading="lazy" className="size-12 rounded-lg object-cover" />}</td>
                   <td className={td}>
                     <Link href={adminPath(`/cabanas/${cabin.id}`)} className="font-semibold underline-offset-4 hover:underline">
@@ -59,8 +65,13 @@ async function CabinList({ searchParams }: { searchParams: Promise<Record<string
                   </td>
                   <td className={td}>{locations.find((location) => location.slug === cabin.location)?.name ?? cabin.location}</td>
                   <td className={td}>{cabin.capacity} pers.</td>
-                  <td className={`${td} whitespace-nowrap`}>{money(cabin.rateWeekday)}</td>
-                  <td className={`${td} whitespace-nowrap`}>{money(cabin.rateWeekend)}</td>
+                  <td className={td}>
+                    {rateGroups(cabin.rates).map((group) => (
+                      <span key={group.from} className="block whitespace-nowrap">
+                        <span className="text-muted first-letter:uppercase">{weekdayRange(group.from, group.to, "es")}:</span> {money(group.rate)}
+                      </span>
+                    ))}
+                  </td>
                   <td className={td}>{cabin.isActive ? <Pill tone="success">Activa</Pill> : <Pill>Inactiva</Pill>}</td>
                 </tr>
               ))}

@@ -199,8 +199,6 @@ const en = {
     reserve: "Book your stay",
     rates: "Rates",
     ratesNote: "Per cabin, per night.",
-    weekday: "Sunday to Thursday",
-    weekend: "Friday and Saturday",
     bathroom: "Full bathroom",
     noBathroom: "No en-suite bathroom yet",
     amenities: "Amenities",

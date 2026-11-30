@@ -89,7 +89,15 @@ async function seedDepartures() {
   const today = todayString(new Date());
   const tours = (check(await supabase.from("tours").select("*"), "tours") as Row[]).map(toTour);
   const seasons = (check(await supabase.from("seasons").select("*"), "seasons") as Row[]).map(toSeason);
-  const drafts = tours.flatMap((tour) => planDepartures(tour, addDays(today, 1), addDays(today, 365), seasons));
+  const drafts = tours.flatMap((tour) =>
+    planDepartures(
+      { tourId: tour.id, days: tour.days, capacity: tour.maxGuests, basePrice: tour.basePrice },
+      { weekdays: tour.departureWeekdays, months: tour.seasonMonths },
+      addDays(today, 1),
+      addDays(today, 365),
+      seasons,
+    ),
+  );
   for (let i = 0; i < drafts.length; i += 500) {
     check(await supabase.from("departures").upsert(drafts.slice(i, i + 500), { onConflict: "tour_id,start_date", ignoreDuplicates: true }), "departures");
   }

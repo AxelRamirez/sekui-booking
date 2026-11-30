@@ -9,7 +9,6 @@ import { monthName } from "@/lib/i18n/format";
 
 const CATEGORY_LABELS: Record<string, string> = { sea: "Mar", wildlife: "Fauna", land: "Desierto", wellness: "Bienestar", family: "Familia" };
 const DIFFICULTY_LABELS: Record<string, string> = { easy: "Fácil", moderate: "Moderado", active: "Activo" };
-const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 export function TourForm({ tour, library }: { tour: Tour | null; library: MediaItem[] }) {
   return (
@@ -61,9 +60,6 @@ export function TourForm({ tour, library }: { tour: Tour | null; library: MediaI
               <Field label="Dirección web (slug)" hint="Se genera del nombre si lo dejas vacío.">
                 <input name="slug" defaultValue={tour?.slug ?? ""} className="field" />
               </Field>
-              <Field label="Orden en el sitio">
-                <input name="sortOrder" type="number" defaultValue={tour?.sortOrder ?? 0} className="field" />
-              </Field>
             </div>
           </div>
         </Section>
@@ -88,17 +84,10 @@ export function TourForm({ tour, library }: { tour: Tour | null; library: MediaI
           </div>
         </Section>
 
-        <Section title="Calendario del tour" hint="Meses y días de la semana en que sale. Se usa para generar las salidas.">
-          <p className="label">Meses con salidas</p>
-          <div className="mb-5 flex flex-wrap gap-x-5 gap-y-2">
+        <Section title="Temporada" hint="Meses en que opera el tour. Se muestran en el sitio; las fechas de salida se programan abajo, en «Salidas».">
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
               <Checkbox key={month} name="seasonMonths" value={String(month)} label={monthName(month, "es", "short")} defaultChecked={tour ? tour.seasonMonths.includes(month) : true} />
-            ))}
-          </div>
-          <p className="label">Días de salida</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {WEEKDAYS.map((label, day) => (
-              <Checkbox key={day} name="departureWeekdays" value={String(day)} label={label} defaultChecked={tour?.departureWeekdays.includes(day) ?? false} />
             ))}
           </div>
         </Section>

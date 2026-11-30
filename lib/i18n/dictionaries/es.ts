@@ -201,8 +201,6 @@ const es: Dictionary = {
     reserve: "Reserva tu estancia",
     rates: "Tarifas",
     ratesNote: "Por cabaña, por noche.",
-    weekday: "Domingo a jueves",
-    weekend: "Viernes y sábado",
     bathroom: "Baño completo",
     noBathroom: "Sin baño propio por el momento",
     amenities: "Amenidades",

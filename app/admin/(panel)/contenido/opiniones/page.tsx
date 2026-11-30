@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/admin/buttons";
 import { ContentTabs } from "@/components/admin/ContentTabs";
 import { MediaField, MediaLibrary } from "@/components/admin/media";
 import { Checkbox, Empty, Field, Flash, LocalizedField, PageHeader, Section, Skeleton } from "@/components/admin/ui";
+import { Reorder } from "@/components/admin/Reorder";
 import { requireAdmin } from "@/lib/admin/auth";
 import { listMedia } from "@/lib/admin/media";
 import { getCatalog } from "@/lib/catalog/queries";
@@ -35,8 +36,12 @@ async function Reviews({ searchParams }: { searchParams: Promise<Record<string, 
       <div className="flex flex-col gap-6">
         <Flash query={query} />
         {reviews.length === 0 && <Empty>Aún no hay opiniones.</Empty>}
-        {reviews.map((review) => (
+        {reviews.map((review, index) => (
           <div key={review.id} className={`card p-5 ${review.isPublished ? "" : "opacity-75"}`}>
+            <div className="mb-4 flex items-center gap-2 text-xs text-muted">
+              <Reorder table="reviews" id={review.id} position={index + 1} total={reviews.length} />
+              <span>Orden en el sitio</span>
+            </div>
             <ReviewForm review={review} tours={tours} />
           </div>
         ))}
@@ -59,7 +64,7 @@ function ReviewForm({ review, tours }: { review: Review | null; tours: Tour[] })
         <LocalizedField label="De dónde es" name="origin" value={review?.origin} />
       </div>
       <LocalizedField label="Opinión" name="quote" value={review?.quote} multiline rows={3} />
-      <div className="grid items-end gap-4 sm:grid-cols-3">
+      <div className="grid items-end gap-4 sm:grid-cols-2">
         <Field label="Calificación (1 a 5)">
           <input name="rating" inputMode="decimal" defaultValue={review?.rating ?? 5} className="field" />
         </Field>
@@ -72,9 +77,6 @@ function ReviewForm({ review, tours }: { review: Review | null; tours: Tour[] })
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="Orden">
-          <input type="number" name="sortOrder" defaultValue={review?.sortOrder ?? 0} className="field" />
         </Field>
       </div>
       <MediaField name="photo" label="Foto del huésped" defaultValue={review?.photo ?? ""} />

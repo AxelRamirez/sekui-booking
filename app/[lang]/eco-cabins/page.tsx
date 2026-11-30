@@ -3,10 +3,11 @@ import Link from "next/link";
 import { StaySearchForm } from "@/components/booking/StaySearchForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Photo } from "@/components/ui/Photo";
+import { rateGroups } from "@/lib/booking/pricing";
 import { getActiveCabins, getPublishedTours, getSettings } from "@/lib/catalog/queries";
 import { locations } from "@/lib/content/locations";
 import { intlLocales } from "@/lib/i18n/config";
-import { fill, formatMoney } from "@/lib/i18n/format";
+import { fill, formatMoney, weekdayRange } from "@/lib/i18n/format";
 import { tr, trList } from "@/lib/i18n/localized";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
@@ -125,17 +126,15 @@ export default async function CabinsPage() {
                           </li>
                         ))}
                       </ul>
-                      {location.bookable && (cabin.rateWeekday > 0 || cabin.rateWeekend > 0) && (
+                      {location.bookable && cabin.rates.some((rate) => rate > 0) && (
                         <div className="mt-auto border-t border-line pt-4 text-sm">
                           <dl className="grid grid-cols-2 gap-3">
-                            <div>
-                              <dt className="text-xs text-muted">{c.weekday}</dt>
-                              <dd className="font-semibold">{money(cabin.rateWeekday)}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs text-muted">{c.weekend}</dt>
-                              <dd className="font-semibold">{money(cabin.rateWeekend)}</dd>
-                            </div>
+                            {rateGroups(cabin.rates).map((group) => (
+                              <div key={group.from}>
+                                <dt className="text-xs text-muted first-letter:uppercase">{weekdayRange(group.from, group.to, locale)}</dt>
+                                <dd className="font-semibold">{money(group.rate)}</dd>
+                              </div>
+                            ))}
                           </dl>
                           <p className="mt-2 text-xs text-muted">
                             {c.ratesNote} {taxNote}

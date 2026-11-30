@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { saveFaq } from "@/app/admin/actions/catalog";
 import { SubmitButton } from "@/components/admin/buttons";
 import { ContentTabs } from "@/components/admin/ContentTabs";
-import { Checkbox, Empty, Field, Flash, LocalizedField, PageHeader, Section, Skeleton } from "@/components/admin/ui";
+import { Checkbox, Empty, Flash, LocalizedField, PageHeader, Section, Skeleton } from "@/components/admin/ui";
+import { Reorder } from "@/components/admin/Reorder";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog/queries";
 import type { Faq } from "@/lib/catalog/types";
@@ -31,8 +32,12 @@ async function Faqs({ searchParams }: { searchParams: Promise<Record<string, str
     <div className="flex flex-col gap-6">
       <Flash query={query} />
       {faqs.length === 0 && <Empty>Aún no hay preguntas.</Empty>}
-      {faqs.map((faq) => (
+      {faqs.map((faq, index) => (
         <div key={faq.id} className={`card p-5 ${faq.isPublished ? "" : "opacity-75"}`}>
+          <div className="mb-4 flex items-center gap-2 text-xs text-muted">
+            <Reorder table="faqs" id={faq.id} position={index + 1} total={faqs.length} />
+            <span>Orden en el sitio</span>
+          </div>
           <FaqForm faq={faq} />
         </div>
       ))}
@@ -50,9 +55,6 @@ function FaqForm({ faq }: { faq: Faq | null }) {
       <LocalizedField label="Pregunta" name="question" value={faq?.question} required />
       <LocalizedField label="Respuesta" name="answer" value={faq?.answer} multiline rows={3} />
       <div className="flex flex-wrap items-end gap-4">
-        <Field label="Orden" className="w-24">
-          <input type="number" name="sortOrder" defaultValue={faq?.sortOrder ?? 0} className="field" />
-        </Field>
         <Checkbox name="isPublished" label="Publicada" defaultChecked={faq?.isPublished ?? true} />
         <SubmitButton className={faq ? "btn btn-outline btn-sm border-line" : "btn btn-primary btn-sm"}>{faq ? "Guardar" : "Agregar"}</SubmitButton>
         {faq && (

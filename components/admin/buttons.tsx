@@ -18,7 +18,9 @@ export function SubmitButton({
   name?: string;
   value?: string;
 }) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  // In a form with several actions, only the button that was pressed shows progress.
+  const active = pending && (name ? data?.get(name) === value : true);
   return (
     <button
       type="submit"
@@ -30,7 +32,7 @@ export function SubmitButton({
         if (confirm && !window.confirm(confirm)) event.preventDefault();
       }}
     >
-      {pending ? "Guardando…" : children}
+      {active ? "Guardando…" : children}
     </button>
   );
 }
@@ -48,6 +50,27 @@ export function CopyButton({ text, label = "Copiar" }: { text: string; label?: s
       }}
     >
       {copied ? "Copiado ✓" : label}
+    </button>
+  );
+}
+
+/** A free day in a calendar: clicking it submits the surrounding form with that date, after confirming. */
+export function DayButton({ date, day, confirm, className = "" }: { date: string; day: number; confirm: string; className?: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      name="date"
+      value={date}
+      disabled={pending}
+      title={confirm}
+      className={`group flex size-full flex-col items-center justify-center rounded-lg text-sm hover:bg-accent hover:text-accent-fg disabled:opacity-40 ${className}`}
+      onClick={(event) => {
+        if (!window.confirm(confirm)) event.preventDefault();
+      }}
+    >
+      {day}
+      <span className="text-[10px] leading-none opacity-0 group-hover:opacity-100">+</span>
     </button>
   );
 }

@@ -9,7 +9,10 @@ import { tours as demoTours } from "./demo/tours";
  */
 
 // ─── Cabins ─────────────────────────────────────────────────────────────────
-// The five cabins in Puerto Agua Verde. Rates: Sunday–Thursday / Friday–Saturday, per night.
+// The five cabins in Puerto Agua Verde.
+
+/** MXN per night, Sunday to Saturday: 1,800 Sunday–Thursday, 2,800 Friday and Saturday. */
+const BASE_RATES = [1800, 1800, 1800, 1800, 1800, 2800, 2800];
 
 const QUEEN_FEATURES = {
   es: ["Cama queen", "WiFi", "Ventilador solar", "Ropa de cama incluida"],
@@ -38,8 +41,7 @@ const queenWithBath = (number: number, image: string) => ({
   bed_type: "queen",
   capacity: 2,
   has_bathroom: true,
-  rate_weekday: 1800,
-  rate_weekend: 2800,
+  nightly_rates: BASE_RATES,
   image,
   gallery: [],
   is_active: true,
@@ -63,8 +65,7 @@ export const seedCabins = [
     bed_type: "queen",
     capacity: 2,
     has_bathroom: false,
-    rate_weekday: 1800,
-    rate_weekend: 2800,
+    nightly_rates: BASE_RATES,
     image: photo("bedroomWarm"),
     gallery: [],
     is_active: true,
@@ -87,8 +88,7 @@ export const seedCabins = [
     bed_type: "bunk",
     capacity: 4,
     has_bathroom: false,
-    rate_weekday: 1800,
-    rate_weekend: 2800,
+    nightly_rates: BASE_RATES,
     image: photo("woodlandCabin"),
     gallery: [],
     is_active: true,

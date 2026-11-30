@@ -68,6 +68,17 @@ export function monthName(month: number, locale: Locale, style: "long" | "short"
   return new Intl.DateTimeFormat(intlLocales[locale], { timeZone: "UTC", month: style }).format(new Date(Date.UTC(2026, month - 1, 1)));
 }
 
+/** Weekday name for 0 = Sunday … 6 = Saturday. */
+export function weekdayName(day: number, locale: Locale, style: "long" | "short" = "long"): string {
+  // 4 Jan 2026 was a Sunday.
+  return new Intl.DateTimeFormat(intlLocales[locale], { timeZone: "UTC", weekday: style }).format(new Date(Date.UTC(2026, 0, 4 + day)));
+}
+
+/** "Domingo – jueves", or a single day's name. */
+export function weekdayRange(from: number, to: number, locale: Locale): string {
+  return from === to ? weekdayName(from, locale) : `${weekdayName(from, locale)} – ${weekdayName(to, locale)}`;
+}
+
 /** Season label from month numbers, e.g. [10,11,12,1,2] → "Oct – Feb". The season year starts in October. */
 export function seasonLabel(months: number[], locale: Locale): string {
   const order = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9];

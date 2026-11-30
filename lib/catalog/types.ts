@@ -53,10 +53,8 @@ export interface Cabin {
   /** Guests the cabin sleeps. */
   capacity: number;
   hasBathroom: boolean;
-  /** MXN per night, Sunday to Thursday. */
-  rateWeekday: number;
-  /** MXN per night, Friday and Saturday. */
-  rateWeekend: number;
+  /** MXN per night for each day of the week: index 0 = Sunday … 6 = Saturday. */
+  rates: number[];
   image: string;
   gallery: string[];
   isActive: boolean;

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { saveAddon } from "@/app/admin/actions/catalog";
 import { SubmitButton } from "@/components/admin/buttons";
 import { Checkbox, Empty, Field, Flash, LocalizedField, PageHeader, Section, Skeleton } from "@/components/admin/ui";
+import { Reorder } from "@/components/admin/Reorder";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog/queries";
 import type { Addon } from "@/lib/catalog/types";
@@ -31,8 +32,12 @@ async function Addons({ searchParams }: { searchParams: Promise<Record<string, s
     <div className="flex flex-col gap-6">
       <Flash query={query} />
       {addons.length === 0 && <Empty>Aún no hay extras.</Empty>}
-      {addons.map((addon) => (
+      {addons.map((addon, index) => (
         <div key={addon.id} className={`card p-5 ${addon.isActive ? "" : "opacity-75"}`}>
+          <div className="mb-4 flex items-center gap-2 text-xs text-muted">
+            <Reorder table="addons" id={addon.id} position={index + 1} total={addons.length} />
+            <span>Orden en el sitio</span>
+          </div>
           <AddonForm addon={addon} />
         </div>
       ))}
@@ -51,7 +56,7 @@ function AddonForm({ addon }: { addon: Addon | null }) {
         <LocalizedField label="Nombre" name="name" value={addon?.name} required />
         <LocalizedField label="Descripción" name="description" value={addon?.description} />
       </div>
-      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-end gap-3 sm:grid-cols-3">
         <Field label="Precio (MXN)">
           <input name="price" inputMode="numeric" required defaultValue={addon?.price ?? ""} className="field" />
         </Field>
@@ -69,9 +74,6 @@ function AddonForm({ addon }: { addon: Addon | null }) {
             <option value="tour">Tours</option>
             <option value="both">Ambos</option>
           </select>
-        </Field>
-        <Field label="Orden">
-          <input type="number" name="sortOrder" defaultValue={addon?.sortOrder ?? 0} className="field" />
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-4">

@@ -55,7 +55,7 @@ Rules (deposit %, payment windows, cut-offs, cancellation tiers, VAT, reminder d
 
 ## Pricing
 
-- **Cabins**: each cabin has a Sunday–Thursday and a Friday–Saturday rate. A **season** adjusts rates by a percentage for a date range and can require a minimum stay. A **special price** on a given night (set in the calendar) overrides both.
+- **Cabins**: each cabin has a rate for every day of the week (the night slept). A **season** adjusts rates by a percentage for a date range and can require a minimum stay. A **special price** on a given night (set in the calendar) overrides both.
 - **Tours**: each departure has its own price per person. Seasons that apply to tours set the price when departures are generated.
 - **Add-ons**: per person, per booking, per night, or per person per night.
 - Staff can set an **agreed total** on any booking (group packages, discounts).

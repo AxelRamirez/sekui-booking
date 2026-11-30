@@ -5,8 +5,6 @@ import { SubmitButton } from "@/components/admin/buttons";
 import { Checkbox, Field, Flash, LocalizedField, PageHeader, Pill, Section, Skeleton } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSettings } from "@/lib/catalog/queries";
-import { isEmailProviderConfigured } from "@/lib/email/send";
-import { isStripeEnabled } from "@/lib/payments/provider";
 import { db, unwrap } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -34,40 +32,9 @@ async function SettingsForms({ searchParams }: { searchParams: Promise<Record<st
   const tiers = [...policies.cancellationTiers].sort((a, b) => b.minDays - a.minDays);
   const section = (name: string) => <input type="hidden" name="section" value={name} />;
 
-  const integrations = [
-    { name: "Supabase (base de datos, fotos y acceso)", ok: true, note: "Conectado." },
-    {
-      name: "Resend (correos)",
-      ok: isEmailProviderConfigured(),
-      note: isEmailProviderConfigured() ? `Enviando desde ${process.env.EMAIL_FROM ?? "onboarding@resend.dev"}.` : "Falta RESEND_API_KEY: los correos solo se registran en el panel.",
-    },
-    {
-      name: "Stripe (pago con tarjeta)",
-      ok: isStripeEnabled(),
-      note: isStripeEnabled() ? "Activo: los huéspedes pueden pagar con tarjeta." : "Sin llaves: los huéspedes pagan por transferencia y tú registras el pago.",
-    },
-    {
-      name: "Tareas diarias (recordatorios y vencimientos)",
-      ok: Boolean(process.env.CRON_SECRET),
-      note: process.env.CRON_SECRET ? "CRON_SECRET configurado." : "Falta CRON_SECRET para que el cron diario pueda ejecutarse.",
-    },
-  ];
-
   return (
     <div className="flex flex-col gap-6">
       <Flash query={query} />
-
-      <Section title="Integraciones">
-        <ul className="flex flex-col gap-3 text-sm">
-          {integrations.map((item) => (
-            <li key={item.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Pill tone={item.ok ? "success" : "warning"}>{item.ok ? "Listo" : "Pendiente"}</Pill>
-              <span className="font-semibold">{item.name}</span>
-              <span className="text-muted">{item.note}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
 
       <Section id="brand" title="Negocio y contacto" hint="Aparecen en el sitio, los correos y el botón de WhatsApp. Los campos vacíos se ocultan.">
         <form action={saveSettings} className="grid gap-4">
@@ -284,7 +251,7 @@ async function SettingsForms({ searchParams }: { searchParams: Promise<Record<st
                 <Field label="Nombre">
                   <input name="name" className="field" autoComplete="off" />
                 </Field>
-                <Field label="Rol">
+                <Field label="Rol" hint="Recepción usa todo el panel; solo un administrador puede agregar o quitar personas.">
                   <select name="role" defaultValue="reception" className="field">
                     <option value="reception">Recepción</option>
                     <option value="admin">Administrador</option>

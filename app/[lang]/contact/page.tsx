@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { InquiryForm } from "@/components/forms/InquiryForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Photo } from "@/components/ui/Photo";
-import { site } from "@/lib/content/site";
+import { getSettings } from "@/lib/catalog/queries";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
+import { whatsappUrl } from "@/lib/settings/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -13,12 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage() {
   const { locale, t } = await getI18n();
   const c = t.contact;
-  const details = [
-    { label: c.details.address, value: site.address },
-    { label: c.details.email, value: site.email, href: `mailto:${site.email}` },
-    { label: c.details.whatsapp, value: site.whatsapp, href: site.whatsappUrl },
+  const { brand, images } = await getSettings();
+  const details: { label: string; value: string; href?: string }[] = [
+    { label: c.details.address, value: brand.address },
+    { label: c.details.email, value: brand.email, href: `mailto:${brand.email}` },
+    { label: c.details.whatsapp, value: brand.whatsapp, href: whatsappUrl(brand.whatsapp) },
     { label: c.details.hours, value: c.details.hoursValue },
-  ];
+  ].filter((item) => item.value);
 
   return (
     <>
@@ -42,7 +44,7 @@ export default async function ContactPage() {
             ))}
           </dl>
           <div className="relative aspect-[4/3] overflow-hidden rounded-card">
-            <Photo name="beachDusk" alt="" sizes="(min-width: 1024px) 40vw, 100vw" />
+            <Photo src={images.contact} alt="" sizes="(min-width: 1024px) 40vw, 100vw" />
           </div>
         </div>
         <InquiryForm locale={locale} copy={c.form} />

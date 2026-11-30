@@ -4,8 +4,11 @@ type Vars = Record<string, string | number>;
 
 /** Replaces `{name}` placeholders in a dictionary string. */
 export function fill(template: string, vars: Vars = {}): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    key in vars ? String(vars[key]) : match,
+  return (
+    template
+      .replace(/\{(\w+)\}/g, (match, key: string) => (key in vars ? String(vars[key]) : match))
+      // A value ending in a period ("3:00 p.m.") at the end of a sentence would double it.
+      .replace(/(?<!\.)\.\.(?!\.)/g, ".")
   );
 }
 
@@ -41,14 +44,15 @@ export function formatDate(
   }).format(date);
 }
 
+/**
+ * "7 dic – 11 dic 2026". Built from two single dates instead of
+ * `Intl.formatRange`, whose output differs between Node and browsers and
+ * broke hydration in client components.
+ */
 export function formatDateRange(start: string, end: string, locale: Locale): string {
-  const format = new Intl.DateTimeFormat(intlLocales[locale], {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  return format.formatRange(new Date(`${start}T00:00:00Z`), new Date(`${end}T00:00:00Z`));
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const from = formatDate(start, locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+  return `${from} – ${formatDate(end, locale, { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
 export function formatMonth(monthKey: string, locale: Locale): string {

@@ -6,12 +6,14 @@ import { payOutstanding } from "@/app/actions/booking";
 import { TripSummary } from "@/components/booking/TripSummary";
 import { AutoRefresh } from "@/components/ui/AutoRefresh";
 import { getPaymentContext } from "@/lib/booking/service";
-import type { Locale } from "@/lib/i18n/config";
+import { getSettings } from "@/lib/catalog/queries";
+import { intlLocales, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { fill, formatMoney } from "@/lib/i18n/format";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
 import { syncCheckoutSession } from "@/lib/payments/checkout";
+import { formatClock } from "@/lib/settings/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -62,7 +64,19 @@ async function Confirmation({
     );
   }
 
-  const { payment, booking, departure } = context;
+  const { payment, bundle } = context;
+  const { booking } = bundle;
+  const { stay } = await getSettings();
+  const steps =
+    booking.kind === "stay"
+      ? t.confirmation.staySteps.map((step) =>
+          fill(step, {
+            checkIn: formatClock(stay.checkInTime, intlLocales[locale]),
+            checkOut: formatClock(stay.checkOutTime, intlLocales[locale]),
+            deposit: formatMoney(stay.securityDeposit, locale),
+          }),
+        )
+      : t.confirmation.steps;
   const manageHref = localePath(locale, routes.manageTrip(booking.code, booking.accessToken));
   const c = t.confirmation;
 
@@ -118,12 +132,12 @@ async function Confirmation({
 
       <div className="grid gap-6 grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="card p-6">
-          <TripSummary booking={booking} departure={departure} locale={locale} t={t} />
+          <TripSummary bundle={bundle} stay={stay} locale={locale} t={t} />
         </div>
         <div className="card p-6">
           <h2 className="heading mb-4 text-xl">{c.nextSteps}</h2>
           <ol className="flex flex-col gap-3 text-sm">
-            {c.steps.map((step, i) => (
+            {steps.map((step, i) => (
               <li key={step} className="flex gap-3">
                 <span className="font-semibold text-accent">{i + 1}.</span>
                 {step}

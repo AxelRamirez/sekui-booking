@@ -1,4 +1,4 @@
-import { tours } from "@/lib/content/tours";
+import { todayString } from "./dates";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -6,9 +6,8 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 /** The next 12 months as "YYYY-MM", starting with the current one. */
 export function upcomingMonths(now: Date, count = 12): string[] {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(year, month + i, 1)).toISOString().slice(0, 7));
+  const [year, month] = todayString(now).split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 7));
 }
 
 /**
@@ -26,16 +25,18 @@ export function resolveMonth(value: string | undefined, now: Date): string | nul
 
 export interface TripSearch {
   month: string | null;
+  /** Tour slug, when it matches a published tour. */
   tour: string | null;
   guests: number;
 }
 
-export function parseTripSearch(query: Query, now: Date): TripSearch {
+/** `tourSlugs`: slugs of the tours visitors can search for. */
+export function parseTripSearch(query: Query, now: Date, tourSlugs: readonly string[] = []): TripSearch {
   const tour = first(query.tour);
   const guests = Number(first(query.guests));
   return {
     month: resolveMonth(first(query.month), now),
-    tour: tour && tours.some((t) => t.slug === tour) ? tour : null,
+    tour: tour && tourSlugs.includes(tour) ? tour : null,
     guests: Number.isInteger(guests) && guests > 0 ? Math.min(guests, 10) : 2,
   };
 }

@@ -1,22 +1,26 @@
+import type { Policies } from "@/lib/settings/types";
 import { addDays } from "./dates";
-import { policies } from "./policies";
 import type { DateString, Installment, Payment, PaymentPlan } from "./types";
 
-export function availablePlans(daysUntilDeparture: number): PaymentPlan[] {
-  return daysUntilDeparture > policies.depositMinDays ? ["full", "deposit"] : ["full"];
+type PlanPolicies = Pick<Policies, "depositRate" | "depositMinDays" | "balanceDueDays">;
+
+export function availablePlans(daysUntilStart: number, policies: PlanPolicies): PaymentPlan[] {
+  return policies.depositRate > 0 && policies.depositRate < 1 && daysUntilStart > policies.depositMinDays ? ["full", "deposit"] : ["full"];
 }
 
 interface ScheduleInput {
   plan: PaymentPlan;
   total: number;
   bookedOn: DateString;
-  departureDate: DateString;
+  /** Departure date or check-in. */
+  startDate: DateString;
+  policies: PlanPolicies;
 }
 
-export function buildSchedule({ plan, total, bookedOn, departureDate }: ScheduleInput): Installment[] {
+export function buildSchedule({ plan, total, bookedOn, startDate, policies }: ScheduleInput): Installment[] {
   if (plan === "deposit") {
     const deposit = Math.round(total * policies.depositRate);
-    const balanceCandidate = addDays(departureDate, -policies.balanceDueDays);
+    const balanceCandidate = addDays(startDate, -policies.balanceDueDays);
     return [
       { key: "deposit", dueDate: bookedOn, amount: deposit },
       { key: "balance", dueDate: balanceCandidate > bookedOn ? balanceCandidate : bookedOn, amount: total - deposit },
@@ -25,7 +29,7 @@ export function buildSchedule({ plan, total, bookedOn, departureDate }: Schedule
   return [{ key: "full", dueDate: bookedOn, amount: total }];
 }
 
-export function amountPaid(payments: Payment[]): number {
+export function amountPaid(payments: readonly Payment[]): number {
   return payments
     .filter((p) => p.status === "succeeded")
     .reduce((sum, p) => sum + p.amount - p.refundedAmount, 0);

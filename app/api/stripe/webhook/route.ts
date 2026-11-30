@@ -1,5 +1,5 @@
+import { notifyPayment } from "@/lib/booking/notify";
 import { markPaymentClosed, markPaymentSucceeded } from "@/lib/booking/service";
-import { notifyPayment } from "@/lib/payments/checkout";
 import { constructWebhookEvent, fromSession } from "@/lib/payments/provider";
 
 /**

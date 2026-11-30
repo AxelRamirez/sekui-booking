@@ -1,60 +1,45 @@
 import "server-only";
-import { getTour } from "@/lib/content/tours";
+import { notifyPayment } from "@/lib/booking/notify";
 import {
   attachCheckoutSession,
   markPaymentClosed,
   markPaymentSucceeded,
-  type PaymentOutcome,
+  type RefundInstruction,
 } from "@/lib/booking/service";
-import type { Booking, Departure, Payment } from "@/lib/booking/types";
-import { sendBookingEmail } from "@/lib/email/send";
-import { site } from "@/lib/content/site";
-import { formatDateRange, plural } from "@/lib/i18n/format";
+import type { BookingBundle, Payment } from "@/lib/booking/types";
+import { getSettings } from "@/lib/catalog/queries";
 import { dictionaryFor } from "@/lib/i18n/dictionaries";
-import {
-  createCheckoutSession,
-  isStripeEnabled,
-  refundProviderPayment,
-  retrieveCheckoutStatus,
-} from "./provider";
-import type { RefundInstruction } from "@/lib/booking/service";
+import { formatDateRange, plural } from "@/lib/i18n/format";
+import { tr } from "@/lib/i18n/localized";
+import { createCheckoutSession, isStripeEnabled, refundProviderPayment, retrieveCheckoutStatus } from "./provider";
 
 /** Opens a hosted checkout (Stripe or simulated) for a pending payment and returns its URL. */
-export async function beginCheckout(input: {
-  booking: Booking;
-  payment: Payment;
-  departure: Departure;
-  origin: string;
-}): Promise<string> {
-  const { booking, payment, departure, origin } = input;
+export async function beginCheckout(input: { bundle: BookingBundle; payment: Payment; origin: string }): Promise<string> {
+  const { bundle, payment, origin } = input;
+  const { booking, tour } = bundle;
   const locale = booking.locale;
   const t = dictionaryFor(locale);
-  const tour = getTour(booking.tourSlug);
-  const manageUrl = `${origin}/${locale}/my-trip/${booking.code}?t=${booking.accessToken}`;
+  const settings = await getSettings();
+  const manageUrl = `${origin}/${locale}/my-trip/${booking.code}?t=${encodeURIComponent(booking.accessToken)}`;
+  const title = booking.kind === "stay" ? t.stay.summaryTitle : tr(tour?.name, locale);
+  const people = plural(booking.kind === "stay" ? t.common.guests : t.common.travelers, booking.guests, locale);
+  const installment = payment.purpose === "balance" ? "balance" : booking.paymentPlan === "deposit" ? "deposit" : "full";
 
   const result = await createCheckoutSession({
     paymentId: payment.id,
     bookingCode: booking.code,
     amount: payment.amount,
     customerEmail: booking.leadGuest.email,
-    productName: `${site.name} · ${tour?.name[locale] ?? booking.tourSlug} · ${booking.code}`,
-    productDescription: `${formatDateRange(departure.startDate, departure.endDate, locale)} · ${plural(t.common.travelers, booking.guests, locale)} · ${t.myTrip.installments[payment.purpose === "balance" ? "balance" : booking.paymentPlan === "deposit" ? "deposit" : "full"]}`,
+    productName: `${settings.brand.name} · ${title} · ${booking.code}`,
+    productDescription: `${formatDateRange(booking.startDate, booking.endDate, locale)} · ${people} · ${t.myTrip.installments[installment]}`,
     locale,
+    holdMinutes: settings.policies.cardHoldMinutes,
     successUrl: `${origin}/${locale}/booking/confirmation?payment=${payment.id}`,
     cancelUrl: `${manageUrl}&canceled=1`,
   });
 
-  await attachCheckoutSession(payment.id, isStripeEnabled() ? "stripe" : "simulated", result.sessionId);
+  await attachCheckoutSession(payment.id, result.provider, result.sessionId);
   return result.url;
-}
-
-/** Sends the right email after a successful payment (once). */
-export async function notifyPayment(outcome: PaymentOutcome | null, origin?: string): Promise<void> {
-  if (!outcome || outcome.alreadyProcessed) return;
-  await sendBookingEmail(outcome.newlyConfirmed ? "confirmed" : "payment", outcome.booking, outcome.departure, {
-    amount: outcome.payment.amount,
-    origin,
-  });
 }
 
 /** Pulls the latest status of a Stripe Checkout Session into our records. */

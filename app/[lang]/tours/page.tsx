@@ -3,7 +3,8 @@ import { TourCard } from "@/components/tours/TourCard";
 import { TourFilter } from "@/components/tours/TourFilter";
 import { TripSearch } from "@/components/tours/TripSearch";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { tours } from "@/lib/content/tours";
+import { getPublishedTours } from "@/lib/catalog/queries";
+import { tr } from "@/lib/i18n/localized";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,13 +14,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ToursPage() {
   const { locale, t } = await getI18n();
+  const tours = await getPublishedTours();
 
   return (
     <>
       <PageHeader title={t.tours.title} subtitle={t.tours.subtitle} />
       <section className="container-page pb-12">
         <div className="card p-5">
-          <TripSearch locale={locale} t={t} />
+          <TripSearch locale={locale} t={t} tours={tours.map((tour) => ({ slug: tour.slug, name: tr(tour.name, locale) }))} />
         </div>
       </section>
       <section className="container-page pb-24">

@@ -7,10 +7,11 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { isOpen } from "@/lib/booking/availability";
 import { parseTripSearch, tripQuery, upcomingMonths } from "@/lib/booking/search-params";
 import { listDepartures, openDeparturesByMonth } from "@/lib/booking/service";
-import { tours } from "@/lib/content/tours";
+import { getPublishedTours } from "@/lib/catalog/queries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatMonth, plural } from "@/lib/i18n/format";
+import { tr } from "@/lib/i18n/localized";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
 
@@ -45,11 +46,13 @@ async function MonthCalendar({
 }) {
   await connection();
   const now = new Date();
-  const search = parseTripSearch(await searchParams, now);
+  const tours = await getPublishedTours();
+  const search = parseTripSearch(await searchParams, now, tours.map((tour) => tour.slug));
+  const tourId = tours.find((tour) => tour.slug === search.tour)?.id ?? null;
   const months = upcomingMonths(now);
-  const counts = await openDeparturesByMonth(search.tour);
+  const counts = await openDeparturesByMonth(tourId);
   const month = search.month ?? months.find((m) => (counts[m] ?? 0) > 0) ?? months[0];
-  const items = await listDepartures({ month, tourSlug: search.tour });
+  const items = await listDepartures({ month, tourId });
   // Open departures first, sold out at the end; both by date.
   const sorted = [...items.filter(isOpen), ...items.filter((item) => !isOpen(item))];
   const link = (next: { month?: string; tour?: string | null }) =>
@@ -94,12 +97,12 @@ async function MonthCalendar({
             scroll={false}
             className={`shrink-0 rounded-control border px-3 py-1.5 text-sm whitespace-nowrap ${search.tour === tour.slug ? "border-fg bg-fg text-bg" : "border-line"}`}
           >
-            {tour.name[locale]}
+            {tr(tour.name, locale)}
           </Link>
         ))}
       </div>
 
-      <DepartureList items={sorted} locale={locale} t={t} guests={search.guests} />
+      <DepartureList items={sorted} tours={tours} locale={locale} t={t} guests={search.guests} />
     </div>
   );
 }

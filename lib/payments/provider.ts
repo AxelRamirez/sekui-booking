@@ -1,6 +1,6 @@
 import "server-only";
 import Stripe from "stripe";
-import { policies } from "@/lib/booking/policies";
+import type { PaymentProvider } from "@/lib/booking/types";
 import type { Locale } from "@/lib/i18n/config";
 
 let client: Stripe | null = null;
@@ -9,17 +9,23 @@ export function isStripeEnabled(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY);
 }
 
+/**
+ * The built-in fake checkout confirms bookings without charging anyone, so it
+ * only exists in development (or when explicitly allowed for a staging demo).
+ */
+export function isSimulatedCheckoutAllowed(): boolean {
+  return !isStripeEnabled() && (process.env.NODE_ENV !== "production" || process.env.ALLOW_SIMULATED_PAYMENTS === "true");
+}
+
+/** Guests can pay online by card (real Stripe, or the simulated checkout in development). */
+export function isCardPaymentAvailable(): boolean {
+  return isStripeEnabled() || isSimulatedCheckoutAllowed();
+}
+
 /** Lazily created so builds without keys still work. */
 export function getStripe(): Stripe {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error("STRIPE_SECRET_KEY is not configured");
-  if (!client) {
-    if (!process.env.STRIPE_SECRET_KEY.startsWith("sk_test_")) {
-      console.warn("[stripe] This demo is meant for sandbox keys (sk_test_…).");
-    }
-    client = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      appInfo: { name: "sekui-booking-app" },
-    });
-  }
+  client ??= new Stripe(process.env.STRIPE_SECRET_KEY, { appInfo: { name: "sekui-booking-app" } });
   return client;
 }
 
@@ -32,6 +38,8 @@ export interface CheckoutRequest {
   productName: string;
   productDescription: string;
   locale: Locale;
+  /** Minutes the checkout stays open; matches the inventory hold. */
+  holdMinutes: number;
   successUrl: string;
   cancelUrl: string;
 }
@@ -39,21 +47,23 @@ export interface CheckoutRequest {
 export interface CheckoutResult {
   url: string;
   sessionId: string | null;
+  provider: PaymentProvider;
 }
 
 export async function createCheckoutSession(request: CheckoutRequest): Promise<CheckoutResult> {
   if (!isStripeEnabled()) {
+    if (!isSimulatedCheckoutAllowed()) throw new Error("Card payments are not configured");
     const url = new URL(request.successUrl);
     url.pathname = `/${request.locale}/checkout/simulated`;
     url.search = new URLSearchParams({ payment: request.paymentId }).toString();
-    return { url: url.toString(), sessionId: null };
+    return { url: url.toString(), sessionId: null, provider: "simulated" };
   }
 
   const metadata = { bookingCode: request.bookingCode, paymentId: request.paymentId };
   const session = await getStripe().checkout.sessions.create({
     mode: "payment",
     locale: request.locale,
-    customer_email: request.customerEmail,
+    customer_email: request.customerEmail || undefined,
     client_reference_id: request.bookingCode,
     line_items: [
       {
@@ -67,14 +77,14 @@ export async function createCheckoutSession(request: CheckoutRequest): Promise<C
     ],
     metadata,
     payment_intent_data: { metadata, description: `${request.bookingCode} · ${request.productName}` },
-    // Stripe requires at least 30 minutes; it matches our inventory hold.
-    expires_at: Math.floor(Date.now() / 1000) + policies.holdMinutes * 60,
+    // Stripe requires at least 30 minutes.
+    expires_at: Math.floor(Date.now() / 1000) + Math.max(31, request.holdMinutes) * 60,
     success_url: `${request.successUrl}${request.successUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: request.cancelUrl,
   });
 
   if (!session.url) throw new Error("Stripe did not return a checkout URL");
-  return { url: session.url, sessionId: session.id };
+  return { url: session.url, sessionId: session.id, provider: "stripe" };
 }
 
 export interface CheckoutStatus {
@@ -99,9 +109,9 @@ export function fromSession(session: Stripe.Checkout.Session): CheckoutStatus {
   };
 }
 
-/** Refunds part of a Stripe payment. Simulated payments are refunded on paper only. */
+/** Refunds part of a Stripe payment. Transfers, cash and simulated payments are returned by staff. */
 export async function refundProviderPayment(input: {
-  provider: "stripe" | "simulated";
+  provider: PaymentProvider;
   paymentIntentId: string | null;
   amount: number;
   bookingCode: string;

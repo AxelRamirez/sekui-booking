@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site } from "@/lib/content/site";
+import { getSettings } from "@/lib/catalog/queries";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getI18n } from "@/lib/i18n/server";
 import { Logo } from "./Logo";
@@ -7,7 +7,14 @@ import { NewsletterForm } from "./NewsletterForm";
 
 export async function SiteFooter() {
   const { locale, t } = await getI18n();
+  const { brand } = await getSettings();
   const to = (path: string) => localePath(locale, path);
+
+  const socials = [
+    { href: brand.instagram, label: "IG" },
+    { href: brand.facebook, label: "FB" },
+    { href: brand.tiktok, label: "TT" },
+  ].filter((social) => social.href);
 
   const columns = [
     {
@@ -16,6 +23,7 @@ export async function SiteFooter() {
         { href: to(routes.tours), label: t.nav.tours },
         { href: to(routes.calendar), label: t.nav.calendar },
         { href: to(routes.ecoCabins), label: t.nav.ecoCabins },
+        { href: to(routes.stay), label: t.nav.bookStay },
       ],
     },
     {
@@ -23,7 +31,7 @@ export async function SiteFooter() {
       links: [
         { href: to(routes.about), label: t.nav.about },
         { href: to(routes.contact), label: t.nav.contact },
-        { href: site.instagram, label: "Instagram" },
+        ...(brand.instagram ? [{ href: brand.instagram, label: "Instagram" }] : []),
       ],
     },
     {
@@ -41,25 +49,23 @@ export async function SiteFooter() {
       <div className="container-page">
         <div className="grid gap-12 grid-cols-1 md:grid-cols-[1.3fr_1fr_1fr_1fr_1.6fr]">
           <div className="flex flex-col gap-4">
-            <Logo href={to("")} />
+            <Logo href={to("")} name={brand.name} />
             <p className="max-w-[14rem] text-sm opacity-70">{t.footer.tagline}</p>
-            <div className="flex gap-2">
-              {[
-                { href: site.instagram, label: "IG" },
-                { href: site.facebook, label: "FB" },
-                { href: site.tiktok, label: "TT" },
-              ].map((social) => (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex size-9 items-center justify-center rounded-full border border-current/25 text-[11px] hover:bg-bg hover:text-fg"
-                >
-                  {social.label}
-                </a>
-              ))}
-            </div>
+            {socials.length > 0 && (
+              <div className="flex gap-2">
+                {socials.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex size-9 items-center justify-center rounded-full border border-current/25 text-[11px] hover:bg-bg hover:text-fg"
+                  >
+                    {social.label}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
           {columns.map((column) => (
             <div key={column.title}>
@@ -93,11 +99,11 @@ export async function SiteFooter() {
         className="mt-12 text-center font-display leading-[0.8] font-semibold tracking-tight lowercase select-none"
         style={{ fontSize: "clamp(6rem, 30vw, 26rem)" }}
       >
-        {site.name}
+        {brand.name}
       </p>
       <div className="container-page mt-6 flex flex-col gap-2 text-xs opacity-60 sm:flex-row sm:justify-between">
         <span>
-          © {site.name}. {t.footer.rights} {t.footer.demo}
+          © {brand.name}. {t.footer.rights}
         </span>
         <span className="flex gap-6">
           <Link href={to(routes.policies)}>{t.footer.privacy}</Link>

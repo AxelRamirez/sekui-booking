@@ -1,4 +1,3 @@
-import type { PhotoKey } from "@/lib/content/images";
 import { Photo } from "./Photo";
 
 export function PageHeader({
@@ -11,7 +10,8 @@ export function PageHeader({
   title: string;
   subtitle?: string;
   eyebrow?: string;
-  image?: PhotoKey;
+  /** Photo URL shown under the heading. */
+  image?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -22,7 +22,7 @@ export function PageHeader({
       {children}
       {image && (
         <div className="relative mt-12 aspect-[21/9] overflow-hidden rounded-card">
-          <Photo name={image} alt="" preload />
+          <Photo src={image} alt="" preload />
         </div>
       )}
     </section>

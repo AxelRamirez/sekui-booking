@@ -5,11 +5,13 @@ import { Suspense } from "react";
 import { completeSimulatedPayment } from "@/app/actions/booking";
 import { TripSummary } from "@/components/booking/TripSummary";
 import { getPaymentContext } from "@/lib/booking/service";
+import { getSettings } from "@/lib/catalog/queries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { fill, formatMoney } from "@/lib/i18n/format";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
+import { isSimulatedCheckoutAllowed } from "@/lib/payments/provider";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -41,7 +43,7 @@ async function SimulatedCheckout({
   const context = typeof paymentId === "string" ? await getPaymentContext(paymentId) : null;
   const s = t.checkout.simulated;
 
-  if (!context || context.payment.status !== "pending" || context.payment.provider !== "simulated") {
+  if (!isSimulatedCheckoutAllowed() || !context || context.payment.status !== "pending" || context.payment.provider !== "simulated") {
     return (
       <div className="max-w-md rounded-xl bg-white p-8 text-center shadow">
         <p>{s.expiredOrPaid}</p>
@@ -53,14 +55,16 @@ async function SimulatedCheckout({
   }
 
   const amount = formatMoney(context.payment.amount, locale);
+  const { booking } = context.bundle;
+  const { stay } = await getSettings();
 
   return (
     <div className="grid w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-xl md:grid-cols-2">
       <div className="bg-[#f6f9fc] p-8 [--fg:#30313d] [--muted:#6b7280] [--line:#e5e7eb]">
         <p className="mb-6 inline-block rounded bg-[#ffde92] px-2 py-0.5 text-xs font-bold text-[#7a5300]">TEST MODE</p>
-        <p className="text-sm text-[#6b7280]">{context.booking.code}</p>
+        <p className="text-sm text-[#6b7280]">{booking.code}</p>
         <p className="mb-6 text-4xl font-semibold">{amount}</p>
-        <TripSummary booking={context.booking} departure={context.departure} locale={locale} t={t} showLines={false} />
+        <TripSummary bundle={context.bundle} stay={stay} locale={locale} t={t} showLines={false} />
       </div>
       <form action={completeSimulatedPayment} className="flex flex-col gap-4 p-8">
         <h1 className="text-xl font-semibold">{s.title}</h1>
@@ -69,7 +73,7 @@ async function SimulatedCheckout({
         <input type="hidden" name="locale" value={locale} />
         <label className="text-sm font-medium">
           Email
-          <input readOnly value={context.booking.leadGuest.email} className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2" />
+          <input readOnly value={booking.leadGuest.email} className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2" />
         </label>
         <label className="text-sm font-medium">
           {s.card}

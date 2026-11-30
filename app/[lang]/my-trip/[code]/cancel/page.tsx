@@ -4,8 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { confirmCancellation } from "@/app/actions/booking";
 import { TripSummary } from "@/components/booking/TripSummary";
-import { policies } from "@/lib/booking/policies";
 import { getGuestBooking } from "@/lib/booking/service";
+import { getSettings } from "@/lib/catalog/queries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { fill, formatMoney } from "@/lib/i18n/format";
@@ -42,14 +42,18 @@ async function CancelBooking({
   await connection();
   const { code } = await params;
   const { t: tokenParam } = await searchParams;
-  const view = await getGuestBooking(decodeURIComponent(code), typeof tokenParam === "string" ? tokenParam : "");
+  const [view, settings] = await Promise.all([
+    getGuestBooking(decodeURIComponent(code), typeof tokenParam === "string" ? tokenParam : ""),
+    getSettings(),
+  ]);
   const m = t.myTrip;
 
   if (!view) {
     return <p className="card p-8 text-center">{m.lookup.notFound}</p>;
   }
 
-  const { booking, departure, cancellation } = view;
+  const { booking, cancellation } = view;
+  const tiers = [...settings.policies.cancellationTiers].sort((a, b) => b.minDays - a.minDays);
   const back = localePath(locale, routes.manageTrip(booking.code, booking.accessToken));
 
   return (
@@ -60,14 +64,14 @@ async function CancelBooking({
       <h1 className="heading text-4xl">{m.cancelTitle}</h1>
 
       <div className="card p-6">
-        <TripSummary booking={booking} departure={departure} locale={locale} t={t} showLines={false} />
+        <TripSummary bundle={view} stay={settings.stay} locale={locale} t={t} showLines={false} />
       </div>
 
       <div className="card p-6">
         <h2 className="heading mb-3 text-xl">{m.cancelPolicy}</h2>
         <ul className="list-disc pl-5 text-sm text-muted">
-          {policies.cancellationTiers.map((tier) => (
-            <li key={tier.minDays}>{fill(t.policies.cancellationTier, { days: tier.minDays, rate: tier.refundRate * 100 })}</li>
+          {tiers.map((tier) => (
+            <li key={tier.minDays}>{fill(t.policies.cancellationTier, { days: tier.minDays, rate: Math.round(tier.refundRate * 100) })}</li>
           ))}
         </ul>
       </div>

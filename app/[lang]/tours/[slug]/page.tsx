@@ -9,57 +9,69 @@ import { Photo } from "@/components/ui/Photo";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { parseTripSearch, upcomingMonths } from "@/lib/booking/search-params";
 import { listDepartures } from "@/lib/booking/service";
-import { cabinsAt } from "@/lib/content/eco-cabins";
-import { site } from "@/lib/content/site";
-import { getTour, itineraryFor, tours, type Tour } from "@/lib/content/tours";
+import { getActiveCabins, getPublishedTour, getPublishedTours, getSettings } from "@/lib/catalog/queries";
+import type { Tour } from "@/lib/catalog/types";
+import { getLocation } from "@/lib/content/locations";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { fill, seasonLabel } from "@/lib/i18n/format";
+import { tr, trList } from "@/lib/i18n/localized";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getI18n } from "@/lib/i18n/server";
 
-export function generateStaticParams() {
-  return tours.map((tour) => ({ slug: tour.slug }));
+export async function generateStaticParams() {
+  const tours = await getPublishedTours();
+  // Cache Components needs at least one param; the placeholder renders the not-found page.
+  return tours.length > 0 ? tours.map((tour) => ({ slug: tour.slug })) : [{ slug: "__none__" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/tours/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const { locale } = await getI18n();
-  const tour = getTour(slug);
-  return tour ? { title: tour.name[locale], description: tour.summary[locale] } : {};
+  const tour = await getPublishedTour(slug);
+  return tour ? { title: tr(tour.name, locale), description: tr(tour.summary, locale) } : {};
 }
 
 export default async function TourPage({ params, searchParams }: PageProps<"/[lang]/tours/[slug]">) {
   const { slug } = await params;
-  const tour = getTour(slug);
+  const tour = await getPublishedTour(slug);
   if (!tour) notFound();
 
   const { locale, t } = await getI18n();
+  const [tours, cabins, settings] = await Promise.all([getPublishedTours(), getActiveCabins(tour.location), getSettings()]);
+  const name = tr(tour.name, locale);
+  const place = getLocation(tour.location);
+  const activityDays = tour.activityDays.map((day) => ({ title: tr(day.title, locale), description: tr(day.description, locale) }));
+  // Multi-day packages open with the arrival day and close with the return; day trips only list their activities.
+  const itinerary = tour.days > 1 ? [t.tours.arrivalDay, ...activityDays, t.tours.departureDay] : activityDays;
   const facts = [
     { label: t.tours.duration, value: fill(t.common.daysNights, { days: tour.days, nights: tour.nights }) },
     { label: t.tours.groupSize, value: fill(t.common.maxGroup, { count: tour.maxGuests }) },
-    { label: t.tours.level, value: t.difficulty[tour.difficulty] },
+    { label: t.tours.level, value: t.difficulty[tour.difficulty] ?? tour.difficulty },
     { label: t.tours.season, value: seasonLabel(tour.seasonMonths, locale) },
   ];
   const related = tours.filter((other) => other.slug !== tour.slug && other.category === tour.category).slice(0, 3);
+  const taxNote = settings.policies.pricesIncludeTax
+    ? t.common.taxIncluded
+    : fill(t.common.taxAdded, { percent: Math.round(settings.policies.taxRate * 100) });
 
   return (
     <>
       <section className="container-page pt-10 text-center">
         <p className="eyebrow mb-4">
-          {t.categories[tour.category]} · {site.location[locale]}
+          {[t.categories[tour.category] ?? tour.category, place && `${place.name}, ${place.region[locale]}`].filter(Boolean).join(" · ")}
         </p>
-        <h1 className="heading text-5xl sm:text-7xl">{tour.name[locale]}</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-muted">{tour.summary[locale]}</p>
+        <h1 className="heading text-5xl sm:text-7xl">{name}</h1>
+        <p className="mx-auto mt-4 max-w-2xl text-lg text-muted">{tr(tour.summary, locale)}</p>
       </section>
 
       <section className="container-page mt-10 grid gap-3 sm:grid-cols-4 sm:grid-rows-2">
         <div className="relative aspect-[4/3] overflow-hidden sm:col-span-2 sm:row-span-2 sm:aspect-auto rounded-card">
-          <Photo name={tour.image} alt={tour.name[locale]} preload sizes="(min-width: 640px) 50vw, 100vw" />
+          <Photo src={tour.image} alt={name} preload sizes="(min-width: 640px) 50vw, 100vw" />
         </div>
-        {tour.gallery.map((image) => (
+        {tour.gallery.slice(0, 4).map((image) => (
           <div key={image} className="relative hidden aspect-[4/3] overflow-hidden sm:block rounded-card">
-            <Photo name={image} alt="" sizes="25vw" />
+            <Photo src={image} alt="" sizes="25vw" />
           </div>
         ))}
       </section>
@@ -76,7 +88,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/[la
           </dl>
 
           <section className="prose-body text-lg">
-            {tour.description[locale].map((paragraph) => (
+            {trList(tour.description, locale).map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </section>
@@ -84,7 +96,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/[la
           <section>
             <SectionHeading title={t.tours.highlights} />
             <ul className="grid gap-3 sm:grid-cols-2">
-              {tour.highlights[locale].map((highlight) => (
+              {trList(tour.highlights, locale).map((highlight) => (
                 <li key={highlight} className="flex items-start gap-3">
                   <span className="mt-1 text-highlight" aria-hidden>
                     ✦
@@ -95,17 +107,17 @@ export default async function TourPage({ params, searchParams }: PageProps<"/[la
             </ul>
           </section>
 
-          <section>
+          <section hidden={itinerary.length === 0}>
             <SectionHeading title={t.tours.itinerary} />
             <ol className="flex flex-col">
-              {itineraryFor(tour).map((day, i) => (
+              {itinerary.map((day, i) => (
                 <li key={i} className="grid gap-2 border-t border-line py-6 sm:grid-cols-[8rem_1fr]">
                   <span className="heading text-xl text-accent">
                     {fill(t.tours.day, { number: i + 1 })}
                   </span>
                   <div>
-                    <h3 className="text-lg font-semibold">{day.title[locale]}</h3>
-                    <p className="mt-1 text-muted">{day.description[locale]}</p>
+                    <h3 className="text-lg font-semibold">{day.title}</h3>
+                    <p className="mt-1 text-muted">{day.description}</p>
                   </div>
                 </li>
               ))}
@@ -145,15 +157,15 @@ export default async function TourPage({ params, searchParams }: PageProps<"/[la
             <p className="text-sm">{t.weather.body}</p>
           </section>
 
-          <section>
+          <section hidden={cabins.length === 0}>
             <SectionHeading title={t.tours.whereYouStay} action={{ href: `${localePath(locale, routes.ecoCabins)}#${tour.location}`, label: t.nav.ecoCabins }} />
             <div className="grid gap-4 sm:grid-cols-3">
-              {cabinsAt(tour.location).map((cabin) => (
+              {cabins.map((cabin) => (
                 <div key={cabin.id} className="flex flex-col gap-2">
                   <div className="relative aspect-[4/3] overflow-hidden rounded-card">
-                    <Photo name={cabin.image} alt="" sizes="(min-width: 640px) 20vw, 100vw" />
+                    <Photo src={cabin.image} alt="" sizes="(min-width: 640px) 20vw, 100vw" />
                   </div>
-                  <p className="font-semibold">{cabin.name[locale]}</p>
+                  <p className="font-semibold">{tr(cabin.name, locale)}</p>
                 </div>
               ))}
             </div>
@@ -162,7 +174,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/[la
 
         <aside id="departures" className="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <Suspense fallback={<div className="card h-[32rem] animate-pulse" />}>
-            <TourDepartures tour={tour} searchParams={searchParams} locale={locale} t={t} />
+            <TourDepartures tour={tour} searchParams={searchParams} locale={locale} t={t} taxNote={taxNote} />
           </Suspense>
           <div className="mt-4 rounded-card bg-sunken p-5 text-sm">
             <p className="font-semibold">{t.tours.private.title}</p>
@@ -193,8 +205,10 @@ async function TourDepartures({
   searchParams,
   locale,
   t,
+  taxNote,
 }: {
   tour: Tour;
+  taxNote: string;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   locale: Locale;
   t: Dictionary;
@@ -203,7 +217,7 @@ async function TourDepartures({
   const now = new Date();
   const query = await searchParams;
   const search = parseTripSearch(query, now);
-  const departures = await listDepartures({ tourSlug: tour.slug });
+  const departures = await listDepartures({ tourId: tour.id });
 
   return (
     <DeparturePicker
@@ -226,6 +240,7 @@ async function TourDepartures({
         guests: search.guests,
       }}
       bookPath={localePath(locale, "/book/")}
+      taxNote={taxNote}
       copy={{ tours: t.tours, common: t.common }}
     />
   );

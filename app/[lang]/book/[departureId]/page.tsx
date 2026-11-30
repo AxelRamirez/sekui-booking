@@ -4,20 +4,20 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BookingForm } from "@/components/booking/BookingForm";
+import { paymentOptionsFor } from "@/components/booking/payment-options";
 import { tourFacts } from "@/components/tours/TourCard";
 import { isOpen } from "@/lib/booking/availability";
-import { daysUntil, todayString } from "@/lib/booking/dates";
-import { policies } from "@/lib/booking/policies";
-import { availablePlans } from "@/lib/booking/schedule";
+import { todayString } from "@/lib/booking/dates";
 import { parseTripSearch } from "@/lib/booking/search-params";
 import { getDepartureAvailability } from "@/lib/booking/service";
-import { addons } from "@/lib/content/addons";
-import { getTour } from "@/lib/content/tours";
+import { getActiveAddons, getPublishedTours, getSettings } from "@/lib/catalog/queries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { tr } from "@/lib/i18n/localized";
 import { localePath, routes } from "@/lib/i18n/paths";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
-import { isStripeEnabled } from "@/lib/payments/provider";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -51,12 +51,19 @@ async function BookingLoader({
   await connection();
   const now = new Date();
   const { departureId } = await params;
+  if (!UUID.test(departureId)) notFound();
+
   const search = parseTripSearch(await searchParams, now);
-  const availability = await getDepartureAvailability(decodeURIComponent(departureId));
-  if (!availability) notFound();
+  const [availability, tours, addons, settings] = await Promise.all([
+    getDepartureAvailability(departureId),
+    getPublishedTours(),
+    getActiveAddons("tour"),
+    getSettings(),
+  ]);
+  const tour = availability && tours.find((item) => item.id === availability.departure.tourId);
+  if (!availability || !tour) notFound();
 
   const { departure, spotsLeft } = availability;
-  const tour = getTour(departure.tourSlug)!;
 
   if (!isOpen(availability)) {
     return (
@@ -74,8 +81,8 @@ async function BookingLoader({
       locale={locale}
       copy={{ booking: t.booking, common: t.common, installments: t.myTrip.installments }}
       today={todayString(now)}
-      stripeEnabled={isStripeEnabled()}
       policiesUrl={localePath(locale, routes.policies)}
+      payment={paymentOptionsFor(settings, departure.startDate, now)}
       departure={{
         id: departure.id,
         startDate: departure.startDate,
@@ -84,11 +91,15 @@ async function BookingLoader({
         isPeak: departure.isPeak,
         spotsLeft,
       }}
-      tour={{ name: tour.name[locale], facts: tourFacts(tour, t), image: tour.image }}
+      tour={{ name: tr(tour.name, locale), facts: tourFacts(tour, t), image: tour.image, nights: tour.nights }}
       initialGuests={search.guests}
-      plans={availablePlans(daysUntil(departure.startDate, now))}
-      addons={addons.map((a) => ({ id: a.id, name: a.name[locale], description: a.description[locale], price: a.price, unit: a.unit }))}
-      limits={{ holdMinutes: policies.holdMinutes, depositMinDays: policies.depositMinDays }}
+      addons={addons.map((addon) => ({
+        id: addon.id,
+        name: addon.name,
+        description: tr(addon.description, locale),
+        price: addon.price,
+        unit: addon.unit,
+      }))}
     />
   );
 }

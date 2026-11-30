@@ -28,7 +28,6 @@ export function LookupForm({ locale, copy }: { locale: Locale; copy: Dictionary[
       <button type="submit" disabled={pending} className="btn btn-primary">
         {copy.submit}
       </button>
-      <p className="text-center text-xs text-muted">{copy.demoHint}</p>
     </form>
   );
 }

@@ -11,6 +11,7 @@ export const routes = {
   tour: (slug: string) => `/tours/${slug}`,
   calendar: "/calendar",
   ecoCabins: "/eco-cabins",
+  stay: "/stay",
   book: (departureId: string) => `/book/${departureId}`,
   myTrip: "/my-trip",
   manageTrip: (code: string, token: string) => `/my-trip/${code}?t=${encodeURIComponent(token)}`,
@@ -18,5 +19,4 @@ export const routes = {
   faq: "/faq",
   contact: "/contact",
   policies: "/policies",
-  admin: "/admin",
 } as const;

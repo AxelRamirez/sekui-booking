@@ -3,20 +3,24 @@ import { AvailabilityBadge } from "@/components/ui/AvailabilityBadge";
 import { Photo } from "@/components/ui/Photo";
 import { isOpen, type DepartureAvailability } from "@/lib/booking/availability";
 import { tripQuery } from "@/lib/booking/search-params";
-import { getTour } from "@/lib/content/tours";
+import type { Tour } from "@/lib/catalog/types";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { fill, formatDate, formatDateRange, plural } from "@/lib/i18n/format";
+import { tr } from "@/lib/i18n/localized";
 import { localePath, routes } from "@/lib/i18n/paths";
 
 /** Departures for a month, Akampa-style. No prices: the tour page shows them. */
 export function DepartureList({
   items,
+  tours,
   locale,
   t,
   guests,
 }: {
   items: DepartureAvailability[];
+  /** Tours the departures belong to. */
+  tours: readonly Tour[];
   locale: Locale;
   t: Dictionary;
   guests?: number;
@@ -29,7 +33,8 @@ export function DepartureList({
     <ul className="grid gap-3">
       {items.map((item) => {
         const { departure, status, spotsLeft } = item;
-        const tour = getTour(departure.tourSlug)!;
+        const tour = tours.find((item) => item.id === departure.tourId);
+        if (!tour) return null;
         const open = isOpen(item);
         const href = localePath(locale, routes.tour(tour.slug)) + tripQuery({ departure: departure.id, guests });
         return (
@@ -39,7 +44,7 @@ export function DepartureList({
             className={`card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-4 md:flex md:gap-6 ${open ? "" : "opacity-60"}`}
           >
             <div className="relative hidden size-20 shrink-0 overflow-hidden rounded-xl md:block">
-              <Photo name={tour.image} alt="" sizes="80px" />
+              <Photo src={tour.image} alt="" sizes="80px" />
             </div>
             <div className="flex w-14 shrink-0 flex-col items-center text-center">
               <span className="text-[11px] text-muted uppercase">{formatDate(departure.startDate, locale, { weekday: "short" })}</span>
@@ -47,7 +52,7 @@ export function DepartureList({
               <span className="text-xs text-muted uppercase">{formatDate(departure.startDate, locale, { month: "short" })}</span>
             </div>
             <div className="min-w-0 md:flex-1">
-              <p className="heading line-clamp-2 text-xl leading-tight">{tour.name[locale]}</p>
+              <p className="heading line-clamp-2 text-xl leading-tight">{tr(tour.name, locale)}</p>
               <p className="mt-1 text-sm text-muted">
                 {formatDateRange(departure.startDate, departure.endDate, locale)} ·{" "}
                 {fill(t.common.daysNights, { days: tour.days, nights: tour.nights })}

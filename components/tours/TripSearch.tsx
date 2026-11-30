@@ -1,4 +1,3 @@
-import { tours } from "@/lib/content/tours";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { monthName, plural } from "@/lib/i18n/format";
@@ -9,6 +8,8 @@ const MAX_TRAVELERS = 10;
 interface TripSearchProps {
   locale: Locale;
   t: Dictionary;
+  /** Published tours to choose from. */
+  tours: { slug: string; name: string }[];
   /** "glass": frosted panel over imagery · "stack": vertical card · "bar": inline row. */
   variant?: "glass" | "stack" | "bar";
   submitLabel?: string;
@@ -18,7 +19,7 @@ interface TripSearchProps {
  * Month + tour search. Sends a month number ("3" = next March) to the calendar,
  * so it stays fully static. Plain GET form — works without JavaScript.
  */
-export function TripSearch({ locale, t, variant = "bar", submitLabel }: TripSearchProps) {
+export function TripSearch({ locale, t, tours, variant = "bar", submitLabel }: TripSearchProps) {
   const glass = variant === "glass";
   const label = glass ? "mb-1 block text-[11px] tracking-wide text-white/70 uppercase" : "label";
   const field = glass
@@ -49,7 +50,7 @@ export function TripSearch({ locale, t, variant = "bar", submitLabel }: TripSear
           </option>
           {tours.map((tour) => (
             <option key={tour.slug} value={tour.slug} className={option}>
-              {tour.name[locale]}
+              {tour.name}
             </option>
           ))}
         </select>

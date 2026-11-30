@@ -3,9 +3,10 @@ import { Outfit } from "next/font/google";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
-import { site } from "@/lib/content/site";
+import { getSettings } from "@/lib/catalog/queries";
 import { locales } from "@/lib/i18n/config";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
+import { whatsappUrl } from "@/lib/settings/types";
 import "../globals.css";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
@@ -16,14 +17,16 @@ export async function generateStaticParams() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
+  const { brand } = await getSettings();
   return {
-    title: { default: t.meta.title, template: `%s · ${site.name}` },
+    title: { default: t.meta.title, template: `%s · ${brand.name}` },
     description: t.meta.description,
   };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const { locale, t } = await getI18n();
+  const { brand } = await getSettings();
 
   return (
     <html lang={locale} className={outfit.variable}>
@@ -39,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           {children}
         </main>
         <SiteFooter />
-        <WhatsAppButton label={t.common.whatsapp} />
+        {brand.whatsapp && <WhatsAppButton href={whatsappUrl(brand.whatsapp)} label={t.common.whatsapp} />}
       </body>
     </html>
   );

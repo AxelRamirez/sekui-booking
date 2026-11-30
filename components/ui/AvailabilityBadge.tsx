@@ -34,7 +34,9 @@ export function StatusPill({ tone, children }: { tone: "success" | "warning" | "
 
 export const bookingStatusTone: Record<BookingStatus, "success" | "warning" | "danger" | "muted"> = {
   confirmed: "success",
+  requested: "warning",
   pending_payment: "warning",
   cancelled: "danger",
+  declined: "danger",
   expired: "muted",
 };

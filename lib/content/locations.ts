@@ -1,9 +1,9 @@
 import type { Localized } from "@/lib/i18n/config";
-import type { PhotoKey } from "./images";
+import type { SiteImageKey } from "@/lib/settings/types";
 
 export type LocationSlug = "agua-verde" | "valle-de-guadalupe";
 
-/** Places where Sekui has cabins. */
+/** Places where Sekui has cabins. Cabins themselves are managed in the back office. */
 export interface Location {
   slug: LocationSlug;
   name: string;
@@ -11,7 +11,10 @@ export interface Location {
   tagline: Localized;
   description: Localized;
   gettingThere: Localized;
-  image: PhotoKey;
+  /** Photo slot in the site settings. */
+  image: SiteImageKey;
+  /** Cabins here can be booked online by the night. */
+  bookable: boolean;
 }
 
 export const locations: Location[] = [
@@ -30,11 +33,12 @@ export const locations: Location[] = [
       fr: "Un petit village de pêcheurs entre la Sierra de la Giganta et des baies turquoise. Nos cabanes se trouvent à quelques pas de la mer et sont le point de départ de tous nos circuits.",
     },
     gettingThere: {
-      en: "Fly into Loreto (LTO). Transfers are included in every package (about 2 h along the coast).",
-      es: "Vuela a Loreto (LTO). El traslado está incluido en cada paquete (unas 2 h por la costa).",
-      fr: "Arrivée à Loreto (LTO). Le transfert est inclus dans chaque forfait (environ 2 h par la côte).",
+      en: "Fly into Loreto (LTO). Puerto Agua Verde is about 2 h south along the coast; transfers are included in every tour package.",
+      es: "Vuela a Loreto (LTO). Puerto Agua Verde está a unas 2 h al sur por la costa; el traslado está incluido en cada paquete de tour.",
+      fr: "Arrivée à Loreto (LTO). Puerto Agua Verde se trouve à environ 2 h au sud par la côte ; le transfert est inclus dans chaque forfait circuit.",
     },
-    image: "turquoiseIsland",
+    image: "locationAguaVerde",
+    bookable: true,
   },
   {
     slug: "valle-de-guadalupe",
@@ -55,7 +59,8 @@ export const locations: Location[] = [
       es: "Vuela a Tijuana (TIJ) o San Diego (SAN). Alrededor de 1 h 30 min por carretera.",
       fr: "Arrivée à Tijuana (TIJ) ou San Diego (SAN). Environ 1 h 30 de route.",
     },
-    image: "vineyardView",
+    image: "locationValle",
+    bookable: false,
   },
 ];
 

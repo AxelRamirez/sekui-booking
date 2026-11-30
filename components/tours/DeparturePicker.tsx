@@ -28,6 +28,7 @@ export function DeparturePicker({
   maxGuests,
   initial,
   bookPath,
+  taxNote,
   copy,
 }: {
   locale: Locale;
@@ -39,6 +40,8 @@ export function DeparturePicker({
   initial: { month: string | null; departureId: string | null; guests: number };
   /** Booking URL without the departure id, e.g. "/en/book/". */
   bookPath: string;
+  /** "VAT included" / "plus 16% VAT". */
+  taxNote: string;
   copy: { tours: Dictionary["tours"]; common: Dictionary["common"] };
 }) {
   const openCount = (month: string) => departures.filter((d) => d.startDate.startsWith(month) && isOpen(d)).length;
@@ -67,7 +70,9 @@ export function DeparturePicker({
         <p>
           <span className="heading text-4xl">{money(price)}</span>
         </p>
-        <p className="text-sm text-muted">{t.pricePerPerson}</p>
+        <p className="text-sm text-muted">
+          {t.pricePerPerson} · {taxNote}
+        </p>
       </div>
 
       <div>

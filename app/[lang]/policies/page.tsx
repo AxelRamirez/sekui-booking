@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { policies } from "@/lib/booking/policies";
+import { getSettings } from "@/lib/catalog/queries";
+import { intlLocales } from "@/lib/i18n/config";
 import { fill, formatMoney } from "@/lib/i18n/format";
+import { trList } from "@/lib/i18n/localized";
 import { getDictionary, getI18n } from "@/lib/i18n/server";
+import { formatClock } from "@/lib/settings/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -11,13 +14,27 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PoliciesPage() {
   const { locale, t } = await getI18n();
+  const { policies, stay } = await getSettings();
   const p = t.policies;
+  const clock = (time: string) => formatClock(time, intlLocales[locale]);
+  const when = policies.balanceDueDays > 0 ? fill(t.booking.balanceWhen.before, { days: policies.balanceDueDays }) : t.booking.balanceWhen.arrival;
+  const hasDeposit = policies.depositRate > 0 && policies.depositRate < 1;
+  const tiers = [...policies.cancellationTiers].sort((a, b) => b.minDays - a.minDays);
+  const rules = trList(stay.rules, locale);
 
   const sections = [
-    { title: p.booking, body: fill(p.bookingBody, { cutoff: policies.bookingCutoffDays }) },
+    { title: p.booking, body: fill(p.bookingBody, { cutoff: policies.tourCutoffDays, stayCutoff: policies.stayCutoffDays }) },
     {
       title: p.payments,
-      body: fill(p.paymentsBody, { depositDays: policies.depositMinDays, balanceDays: policies.balanceDueDays }),
+      body: hasDeposit ? fill(p.paymentsBody, { percent: Math.round(policies.depositRate * 100), when }) : t.booking.plans.full.body,
+    },
+    {
+      title: p.stay,
+      body: fill(p.stayBody, {
+        checkIn: clock(stay.checkInTime),
+        checkOut: clock(stay.checkOutTime),
+        deposit: formatMoney(stay.securityDeposit, locale),
+      }),
     },
     {
       title: p.reschedule,
@@ -44,11 +61,21 @@ export default async function PoliciesPage() {
         <section className="border-t border-line pt-6">
           <h2 className="heading mb-3 text-2xl">{p.cancellation}</h2>
           <ul className="list-disc pl-5 text-muted">
-            {policies.cancellationTiers.map((tier) => (
-              <li key={tier.minDays}>{fill(p.cancellationTier, { days: tier.minDays, rate: tier.refundRate * 100 })}</li>
+            {tiers.map((tier) => (
+              <li key={tier.minDays}>{fill(p.cancellationTier, { days: tier.minDays, rate: Math.round(tier.refundRate * 100) })}</li>
             ))}
           </ul>
         </section>
+        {rules.length > 0 && (
+          <section className="border-t border-line pt-6">
+            <h2 className="heading mb-3 text-2xl">{p.rules}</h2>
+            <ul className="list-disc pl-5 text-muted">
+              {rules.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

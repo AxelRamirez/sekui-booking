@@ -2,14 +2,20 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { heroVideo } from "@/lib/content/images";
+import { isOptimizable } from "@/components/ui/Photo";
+
+export interface HeroMedia {
+  desktop: string;
+  mobile: string;
+  poster: string;
+}
 
 /**
  * Looping background video. The poster renders immediately (and is all that
  * loads for reduced-motion users); the video picks a mobile or desktop source
  * after mount and fades in once it is actually playing.
  */
-export function HeroVideo({ className = "" }: { className?: string }) {
+export function HeroVideo({ media, className = "" }: { media: HeroMedia; className?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -19,8 +25,8 @@ export function HeroVideo({ className = "" }: { className?: string }) {
     const mobile = window.matchMedia("(max-width: 767px)").matches;
     // Choose the source once on mount (the browser APIs are only available on the client).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSrc(mobile ? heroVideo.mobile : heroVideo.desktop);
-  }, []);
+    setSrc((mobile ? media.mobile || media.desktop : media.desktop || media.mobile) || null);
+  }, [media.desktop, media.mobile]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -35,13 +41,24 @@ export function HeroVideo({ className = "" }: { className?: string }) {
   }, [src]);
 
   return (
-    <div className={`absolute inset-0 overflow-hidden ${className}`} aria-hidden>
-      <Image src={heroVideo.poster} alt="" fill preload loading="eager" sizes="100vw" className="object-cover" />
+    <div className={`absolute inset-0 overflow-hidden bg-fg ${className}`} aria-hidden>
+      {media.poster && (
+        <Image
+          src={media.poster}
+          alt=""
+          fill
+          preload
+          loading="eager"
+          sizes="100vw"
+          unoptimized={!isOptimizable(media.poster)}
+          className="object-cover"
+        />
+      )}
       {src && (
         <video
           ref={videoRef}
           src={src}
-          poster={heroVideo.poster}
+          poster={media.poster || undefined}
           autoPlay
           muted
           loop

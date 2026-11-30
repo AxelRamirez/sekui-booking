@@ -45,7 +45,20 @@ interface Selection {
  * cabins too) or a day header for every cabin, and act on the selection:
  * block, release, set a special price or start a booking.
  */
-export function CabinCalendar({ start, days, months, rows }: { start: string; days: CalendarDay[]; months: { label: string; span: number }[]; rows: CalendarRow[] }) {
+export function CabinCalendar({
+  start,
+  days,
+  months,
+  rows,
+  canEdit,
+}: {
+  start: string;
+  days: CalendarDay[];
+  months: { label: string; span: number }[];
+  rows: CalendarRow[];
+  /** Administrators block nights and set prices; reception only starts bookings. */
+  canEdit: boolean;
+}) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const lastRow = rows.length - 1;
 
@@ -169,8 +182,9 @@ export function CabinCalendar({ start, days, months, rows }: { start: string; da
 
       {!range || !from || !to ? (
         <p className="rounded-card border border-dashed border-line p-5 text-sm text-muted">
-          <span className="font-semibold text-fg">Haz clic en una noche</span> para bloquearla, ponerle un precio especial o crear una reserva. Para un rango, haz clic en la
-          primera noche y luego en la última (puede abarcar varias cabañas). El número del día en el encabezado selecciona esa noche en todas las cabañas.
+          <span className="font-semibold text-fg">Haz clic en una noche</span> {canEdit ? "para bloquearla, ponerle un precio especial o crear una reserva" : "para crear una reserva"}.
+          Para un rango, haz clic en la primera noche y luego en la última (puede abarcar varias cabañas). El número del día en el encabezado selecciona esa noche en todas
+          las cabañas.
         </p>
       ) : (
         <form action={setCabinDays} className="card flex flex-col gap-4 border-accent p-5">
@@ -193,33 +207,37 @@ export function CabinCalendar({ start, days, months, rows }: { start: string; da
             </button>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
-              <p className="text-sm font-semibold">Bloquear</p>
-              <p className="text-xs text-muted">No se podrán reservar en el sitio (mantenimiento, uso propio…).</p>
-              <input name="note" placeholder="Motivo (opcional)" className="field" />
-              <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                <SubmitButton name="mode" value="block">
-                  Bloquear
-                </SubmitButton>
-                <SubmitButton name="mode" value="unblock" className="btn btn-outline btn-sm border-line">
-                  Liberar
-                </SubmitButton>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
-              <p className="text-sm font-semibold">Precio especial</p>
-              <p className="text-xs text-muted">Por noche y por cabaña. Sustituye la tarifa del día y la de temporada.</p>
-              <input name="price" inputMode="numeric" placeholder="Precio por noche (MXN)" className="field" />
-              <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                <SubmitButton name="mode" value="price">
-                  Aplicar precio
-                </SubmitButton>
-                <SubmitButton name="mode" value="clear_price" className="btn btn-outline btn-sm border-line">
-                  Quitar precio especial
-                </SubmitButton>
-              </div>
-            </div>
+          <div className={`grid gap-4 ${canEdit ? "lg:grid-cols-3" : ""}`}>
+            {canEdit && (
+              <>
+                <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
+                  <p className="text-sm font-semibold">Bloquear</p>
+                  <p className="text-xs text-muted">No se podrán reservar en el sitio (mantenimiento, uso propio…).</p>
+                  <input name="note" placeholder="Motivo (opcional)" className="field" />
+                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                    <SubmitButton name="mode" value="block">
+                      Bloquear
+                    </SubmitButton>
+                    <SubmitButton name="mode" value="unblock" className="btn btn-outline btn-sm border-line">
+                      Liberar
+                    </SubmitButton>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
+                  <p className="text-sm font-semibold">Precio especial</p>
+                  <p className="text-xs text-muted">Por noche y por cabaña. Sustituye la tarifa del día y la de temporada.</p>
+                  <input name="price" inputMode="numeric" placeholder="Precio por noche (MXN)" className="field" />
+                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                    <SubmitButton name="mode" value="price">
+                      Aplicar precio
+                    </SubmitButton>
+                    <SubmitButton name="mode" value="clear_price" className="btn btn-outline btn-sm border-line">
+                      Quitar precio especial
+                    </SubmitButton>
+                  </div>
+                </div>
+              </>
+            )}
             <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
               <p className="text-sm font-semibold">Reservar</p>
               <p className="text-xs text-muted">

@@ -107,7 +107,7 @@ supabase/migrations/          Schema, inventory functions, RLS
 ### Data access and security
 
 - Every table has RLS enabled with no policies: nothing is readable with the publishable key. The Next.js server uses the secret key (`lib/supabase/admin.ts`).
-- Staff sign in with Supabase Auth; a login only works if the user is also listed in the `admins` table. The proxy keeps signed-out visitors out of `/admin`, and every page and Server Action checks again.
+- Staff sign in with Supabase Auth; a login only works if the user is also listed in the `admins` table. There are two roles: administrators use the whole back office; reception only sees bookings and the calendar and can create bookings (`requireStaff` vs `requireAdmin` in `lib/admin/auth.ts`). The proxy keeps signed-out visitors out of `/admin`, and every page and Server Action checks again.
 - Uploads go from the browser straight to Supabase Storage through one-time signed URLs issued to signed-in staff.
 - Catalogue and settings reads are cached (`use cache`, tag `catalog`) so public pages stay static; saving anything in the back office invalidates the tag. Availability, bookings and prices per date are always read live.
 

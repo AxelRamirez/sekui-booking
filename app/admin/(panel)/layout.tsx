@@ -17,6 +17,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
             <a href={siteHref("/es")} target="_blank" rel="noreferrer" className="underline underline-offset-4">
               Ver sitio ↗
             </a>
+            <Link href={adminPath("/cuenta")} className="underline underline-offset-4">
+              Mi cuenta
+            </Link>
             <form action={signOut}>
               <button type="submit" className="underline underline-offset-4">
                 Salir
@@ -24,8 +27,9 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
             </form>
           </div>
         </div>
-        <Suspense fallback={<AdminNavLinks pathname={null} />}>
-          <AdminNav />
+        {/* Until the role is known, show only what every role can open. */}
+        <Suspense fallback={<AdminNavLinks pathname={null} role="reception" />}>
+          <Navigation />
         </Suspense>
         <div className="hidden flex-col gap-2 border-t border-line p-5 text-xs lg:flex">
           <Suspense fallback={<span className="text-muted">…</span>}>
@@ -41,16 +45,28 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   );
 }
 
+async function Navigation() {
+  const staff = await getAdmin();
+  return <AdminNav role={staff?.role ?? "reception"} />;
+}
+
 async function CurrentUser() {
-  const admin = await getAdmin();
-  if (!admin) return null;
+  const staff = await getAdmin();
+  if (!staff) return null;
   return (
     <form action={signOut} className="flex flex-col gap-1">
-      <span className="truncate font-semibold">{admin.name || admin.email}</span>
-      <span className="truncate text-muted">{admin.email}</span>
-      <button type="submit" className="mt-1 w-fit text-muted underline underline-offset-4">
-        Cerrar sesión
-      </button>
+      <span className="truncate font-semibold">{staff.name || staff.email}</span>
+      <span className="truncate text-muted">
+        {staff.email} · {staff.role === "admin" ? "Administrador" : "Recepción"}
+      </span>
+      <span className="mt-1 flex gap-3">
+        <Link href={adminPath("/cuenta")} className="text-muted underline underline-offset-4">
+          Mi cuenta
+        </Link>
+        <button type="submit" className="w-fit text-muted underline underline-offset-4">
+          Cerrar sesión
+        </button>
+      </span>
     </form>
   );
 }

@@ -18,7 +18,7 @@ import {
 } from "@/app/admin/actions/bookings";
 import { SubmitButton } from "@/components/admin/buttons";
 import { Checkbox, dateTime, dayMonth, Field, Flash, money, Pill, Section, shortDate, Skeleton, StatusBadge } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireStaff } from "@/lib/admin/auth";
 import { daysBetween } from "@/lib/booking/dates";
 import { getAdminBooking, type BookingView } from "@/lib/booking/service";
 import type { BookingEvent, PaymentProvider, PriceLine } from "@/lib/booking/types";
@@ -108,7 +108,9 @@ function whatsappLink(phone: string): string | null {
 }
 
 async function BookingDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireAdmin();
+  const staff = await requireStaff();
+  // Reception consults bookings; only administrators change them.
+  const canManage = staff.role === "admin";
   const { id } = await params;
   const [view, settings, emails, query] = await Promise.all([getAdminBooking(id), getSettings(), listBookingEmails(id), searchParams]);
   if (!view) notFound();
@@ -135,31 +137,38 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
         {booking.checkedOutAt && <Pill>Check-out hecho</Pill>}
       </div>
       <Flash query={query} />
+      {!canManage && (
+        <p className="rounded-card border border-line bg-sunken px-4 py-3 text-sm text-muted">
+          Tu cuenta es de recepción: puedes consultar esta reserva. Los cambios (aprobar, cobrar, mover fechas o cancelar) los hace un administrador.
+        </p>
+      )}
 
       {booking.status === "requested" && (
         <div className="card flex flex-col gap-4 border-warning/50 p-5">
           <p className="font-semibold">
-            Esta solicitud espera tu respuesta.{" "}
+            {canManage ? "Esta solicitud espera tu respuesta." : "Esta solicitud espera la respuesta de un administrador."}{" "}
             {booking.holdExpiresAt && new Date(booking.holdExpiresAt) > new Date()
               ? `Las fechas quedan apartadas hasta: ${dateTime(booking.holdExpiresAt)}`
               : "Su apartado ya venció: al aprobarla se revisa que las fechas sigan libres."}
           </p>
-          <div className="flex flex-wrap gap-6">
-            <form action={approveRequest} className="flex flex-col gap-2">
-              {hidden}
-              <p className="max-w-xs text-sm text-muted">
-                Al aprobar, el huésped recibe los datos de pago y tiene {settings.policies.transferHoldHours} h para pagar su anticipo.
-              </p>
-              <SubmitButton>Aprobar solicitud</SubmitButton>
-            </form>
-            <form action={declineRequest} className="flex flex-col gap-2">
-              {hidden}
-              <input name="reason" placeholder="Motivo (opcional, uso interno)" className="field" />
-              <SubmitButton className="btn btn-outline btn-sm text-danger" confirm="¿Rechazar esta solicitud? Se avisará al huésped.">
-                Rechazar
-              </SubmitButton>
-            </form>
-          </div>
+          {canManage && (
+            <div className="flex flex-wrap gap-6">
+              <form action={approveRequest} className="flex flex-col gap-2">
+                {hidden}
+                <p className="max-w-xs text-sm text-muted">
+                  Al aprobar, el huésped recibe los datos de pago y tiene {settings.policies.transferHoldHours} h para pagar su anticipo.
+                </p>
+                <SubmitButton>Aprobar solicitud</SubmitButton>
+              </form>
+              <form action={declineRequest} className="flex flex-col gap-2">
+                {hidden}
+                <input name="reason" placeholder="Motivo (opcional, uso interno)" className="field" />
+                <SubmitButton className="btn btn-outline btn-sm text-danger" confirm="¿Rechazar esta solicitud? Se avisará al huésped.">
+                  Rechazar
+                </SubmitButton>
+              </form>
+            </div>
+          )}
         </div>
       )}
 
@@ -176,16 +185,18 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
             )}{" "}
             {next && <>Por cobrar ahora: {money(next.outstanding)}.</>}
           </p>
-          <form action={extendPaymentHold} className="flex items-center gap-2">
-            {hidden}
-            <select name="hours" defaultValue="48" className="field !w-auto" aria-label="Horas">
-              <option value="24">24 h</option>
-              <option value="48">48 h</option>
-              <option value="72">72 h</option>
-              <option value="168">7 días</option>
-            </select>
-            <SubmitButton className="btn btn-outline btn-sm border-line">{booking.status === "expired" || holdExpired ? "Reactivar apartado" : "Extender plazo"}</SubmitButton>
-          </form>
+          {canManage && (
+            <form action={extendPaymentHold} className="flex items-center gap-2">
+              {hidden}
+              <select name="hours" defaultValue="48" className="field !w-auto" aria-label="Horas">
+                <option value="24">24 h</option>
+                <option value="48">48 h</option>
+                <option value="72">72 h</option>
+                <option value="168">7 días</option>
+              </select>
+              <SubmitButton className="btn btn-outline btn-sm border-line">{booking.status === "expired" || holdExpired ? "Reactivar apartado" : "Extender plazo"}</SubmitButton>
+            </form>
+          )}
         </div>
       )}
 
@@ -229,14 +240,14 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
 
             {booking.status === "confirmed" && isStay && (
               <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-                {!booking.checkedInAt && (
+                {canManage && !booking.checkedInAt && (
                   <form action={markProgress}>
                     {hidden}
                     <input type="hidden" name="step" value="in" />
                     <SubmitButton className="btn btn-outline btn-sm border-line">Registrar check-in</SubmitButton>
                   </form>
                 )}
-                {booking.checkedInAt && !booking.checkedOutAt && (
+                {canManage && booking.checkedInAt && !booking.checkedOutAt && (
                   <form action={markProgress}>
                     {hidden}
                     <input type="hidden" name="step" value="out" />
@@ -249,8 +260,8 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
               </div>
             )}
 
-            {isStay && !closed && <ChangeStayForm view={view} />}
-            {!isStay && !closed && nights > 0 && <TourCabinsForm view={view} />}
+            {canManage && isStay && !closed && <ChangeStayForm view={view} />}
+            {canManage && !isStay && !closed && nights > 0 && <TourCabinsForm view={view} />}
           </Section>
 
           <Section title="Huésped">
@@ -308,13 +319,17 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
           </Section>
 
           <Section title="Notas internas" hint="Solo las ve el equipo.">
-            <form action={saveInternalNotes} className="flex flex-col gap-3">
-              {hidden}
-              <textarea name="notes" rows={3} defaultValue={booking.internalNotes} className="field" />
-              <div>
-                <SubmitButton className="btn btn-outline btn-sm border-line">Guardar notas</SubmitButton>
-              </div>
-            </form>
+            {canManage ? (
+              <form action={saveInternalNotes} className="flex flex-col gap-3">
+                {hidden}
+                <textarea name="notes" rows={3} defaultValue={booking.internalNotes} className="field" />
+                <div>
+                  <SubmitButton className="btn btn-outline btn-sm border-line">Guardar notas</SubmitButton>
+                </div>
+              </form>
+            ) : (
+              <p className="text-sm whitespace-pre-line text-muted">{booking.internalNotes || "Sin notas."}</p>
+            )}
           </Section>
 
           <Section title="Actividad">
@@ -349,7 +364,7 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
             </div>
             <p className="mt-1 text-right text-xs text-muted">{settings.policies.pricesIncludeTax ? "IVA incluido" : "IVA desglosado"}</p>
 
-            {!closed && (
+            {canManage && !closed && (
               <details className="mt-4 border-t border-line pt-3">
                 <summary className="cursor-pointer text-sm font-semibold select-none">Ajustar precio (paquete, descuento…)</summary>
                 <form action={setAgreedTotal} className="mt-3 flex flex-col gap-3">
@@ -418,7 +433,7 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
               </ul>
             )}
 
-            {!closed && balance > 0 && (
+            {canManage && !closed && balance > 0 && (
               <form action={registerPayment} className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
                 {hidden}
                 <p className="text-sm font-semibold">Registrar pago recibido</p>
@@ -444,7 +459,7 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
               </form>
             )}
 
-            {open && (
+            {canManage && open && (
               <form action={confirmWithoutPayment} className="mt-4 border-t border-line pt-4">
                 {hidden}
                 <SubmitButton className="btn btn-outline btn-sm border-line" confirm="¿Confirmar esta reserva sin registrar un pago?">
@@ -461,9 +476,13 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
               <ul className="flex flex-col gap-2 text-sm">
                 {emails.map((email) => (
                   <li key={email.id}>
-                    <Link href={adminPath(`/correos/${email.id}`)} className="underline-offset-4 hover:underline">
-                      {email.subject}
-                    </Link>
+                    {canManage ? (
+                      <Link href={adminPath(`/correos/${email.id}`)} className="underline-offset-4 hover:underline">
+                        {email.subject}
+                      </Link>
+                    ) : (
+                      email.subject
+                    )}
                     <span className="block text-xs text-muted">
                       {email.kind === "staff" ? "Aviso al equipo · " : ""}
                       {dateTime(email.createdAt)} · {email.status === "sent" ? "enviado" : email.status === "failed" ? "falló" : "solo registrado"}
@@ -472,7 +491,7 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
                 ))}
               </ul>
             )}
-            {booking.leadGuest.email && !closed && (
+            {canManage && booking.leadGuest.email && !closed && (
               <form action={resendEmail} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4">
                 {hidden}
                 <Field label="Reenviar" className="min-w-0 flex-1">
@@ -488,7 +507,7 @@ async function BookingDetail({ params, searchParams }: { params: Promise<{ id: s
             )}
           </Section>
 
-          {!closed && (
+          {canManage && !closed && (
             <Section title="Cancelar reserva">
               <form action={cancelReservation} className="flex flex-col gap-3">
                 {hidden}

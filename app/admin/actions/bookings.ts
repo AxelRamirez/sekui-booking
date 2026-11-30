@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireAdmin, requireStaff } from "@/lib/admin/auth";
 import { bool, date, int, str, strList } from "@/lib/admin/forms";
 import { notifyApproved, notifyCancelled, notifyConfirmed, notifyDeclined, notifyPayment, notifyRescheduled } from "@/lib/booking/notify";
 import {
@@ -176,7 +176,8 @@ export async function resendEmail(formData: FormData): Promise<void> {
 
 /** A booking taken by staff (WhatsApp, phone, walk-in). */
 export async function createReservation(formData: FormData): Promise<void> {
-  const admin = await requireAdmin();
+  // The one change reception may make; every other action here is for administrators.
+  const admin = await requireStaff();
   const kind = str(formData, "kind") === "tour" ? "tour" : "stay";
   const locale = str(formData, "locale");
   const plan: PaymentPlan = str(formData, "paymentPlan") === "full" ? "full" : "deposit";

@@ -2,7 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireAdmin, requireStaff } from "@/lib/admin/auth";
 import { bool, decimal, int, lines, localizedList, str } from "@/lib/admin/forms";
 import { runDailyJobs } from "@/lib/booking/reminders";
 import { CATALOG_TAG, getSettings } from "@/lib/catalog/queries";
@@ -150,12 +150,13 @@ export async function removeStaff(formData: FormData): Promise<void> {
 }
 
 export async function changeMyPassword(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireStaff();
+  const page = adminPath("/cuenta");
   const password = String(formData.get("password") ?? "");
-  if (password.length < 8) redirect(adminPath(`/ajustes?error=invalid&detail=${encodeURIComponent("La contraseña debe tener al menos 8 caracteres.")}#equipo`));
+  if (password.length < 8) redirect(`${page}?error=invalid&detail=${encodeURIComponent("La contraseña debe tener al menos 8 caracteres.")}`);
   const auth = await createAuthClient();
   const { error } = await auth.auth.updateUser({ password });
-  redirect(error ? adminPath(`/ajustes?error=failed&detail=${encodeURIComponent(error.message)}#equipo`) : adminPath("/ajustes?ok=saved#equipo"));
+  redirect(error ? `${page}?error=failed&detail=${encodeURIComponent(error.message)}` : `${page}?ok=saved`);
 }
 
 // ─── Messages & jobs ────────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { createReservation } from "@/app/admin/actions/bookings";
 import { SubmitButton } from "@/components/admin/buttons";
 import { Checkbox, Empty, Field, Flash, money, PageHeader, Section, shortDate, Skeleton } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireStaff } from "@/lib/admin/auth";
 import { addDays, isDateString, todayString } from "@/lib/booking/dates";
 import { listDepartures, searchStay, stayDatesProblem } from "@/lib/booking/service";
 import { getActiveAddons, getCatalog, getSettings } from "@/lib/catalog/queries";
@@ -33,7 +33,7 @@ export default function NewBookingPage({ searchParams }: PageProps<"/admin/reser
 }
 
 async function NewBooking({ searchParams }: { searchParams: Promise<Query> }) {
-  await requireAdmin();
+  await requireStaff();
   const query = await searchParams;
   const kind = one(query.kind) === "tour" ? "tour" : "stay";
   const settings = await getSettings();

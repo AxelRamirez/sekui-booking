@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CabinCalendar, type CalendarCell, type CalendarDay } from "@/components/admin/CabinCalendar";
 import { Empty, Flash, money, PageHeader, Section, shortDate, Skeleton, td, th } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireStaff } from "@/lib/admin/auth";
 import { adminPath } from "@/lib/admin/paths";
 import { addDays, eachNight, isDateString, todayString, weekday } from "@/lib/booking/dates";
 import { nightlyRate } from "@/lib/booking/pricing";
@@ -32,7 +32,9 @@ const LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
 const compact = (amount: number) => (amount >= 1000 ? `${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}k` : String(amount));
 
 async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireAdmin();
+  const staff = await requireStaff();
+  // Reception sees the calendar and books from it; blocking nights and prices are for administrators.
+  const canEdit = staff.role === "admin";
   const query = await searchParams;
   const today = todayString(new Date());
   // Starts today unless staff jump to another date: past nights are rarely what they need.
@@ -128,7 +130,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
         <Empty>Aún no hay cabañas. Agrégalas en «Cabañas».</Empty>
       ) : (
         // The key changes with the grid's content, so a saved change starts the grid (and its selection) over.
-        <CabinCalendar key={start + rows.map((row) => row.cells.map((item) => (item.kind === "free" ? item.price : item.kind[0])).join("")).join("|")} start={start} days={days} months={months} rows={rows} />
+        <CabinCalendar key={start + rows.map((row) => row.cells.map((item) => (item.kind === "free" ? item.price : item.kind[0])).join("")).join("|")} start={start} days={days} months={months} rows={rows} canEdit={canEdit} />
       )}
 
       <Section title="Salidas de tours en estas fechas">
@@ -154,9 +156,13 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
                     <tr key={departure.id}>
                       <td className={`${td} whitespace-nowrap`}>{shortDate(departure.startDate)}</td>
                       <td className={td}>
-                        <Link href={adminPath(`/tours/${departure.tourId}?sm=${departure.startDate.slice(0, 7)}#salidas`)} className="underline-offset-4 hover:underline">
-                          {tr(tour?.name, "es")}
-                        </Link>
+                        {canEdit ? (
+                          <Link href={adminPath(`/tours/${departure.tourId}?sm=${departure.startDate.slice(0, 7)}#salidas`)} className="underline-offset-4 hover:underline">
+                            {tr(tour?.name, "es")}
+                          </Link>
+                        ) : (
+                          tr(tour?.name, "es")
+                        )}
                       </td>
                       <td className={td}>
                         <div className="flex items-center gap-3">

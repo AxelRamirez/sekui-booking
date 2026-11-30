@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Empty, Flash, money, PageHeader, shortDate, Skeleton, StatusBadge, td, th } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireStaff } from "@/lib/admin/auth";
 import { daysBetween, isDateString } from "@/lib/booking/dates";
 import { listBookings, type BookingFilter } from "@/lib/booking/service";
 import type { BookingStatus } from "@/lib/booking/types";
@@ -41,7 +41,7 @@ export default function BookingsPage({ searchParams }: PageProps<"/admin/reserva
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
 
 async function BookingList({ searchParams }: { searchParams: Promise<Query> }) {
-  await requireAdmin();
+  await requireStaff();
   const query = await searchParams;
   const status = one(query.status);
   const kind = one(query.kind);

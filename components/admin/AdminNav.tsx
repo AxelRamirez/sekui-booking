@@ -4,29 +4,32 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { adminPath } from "@/lib/admin/paths";
 
+export type StaffRole = "admin" | "reception";
+
+/** `reception: true` marks the pages reception can open; the rest are for administrators. */
 const LINKS = [
-  { href: adminPath(), label: "Resumen" },
-  { href: adminPath("/reservas"), label: "Reservas" },
-  { href: adminPath("/calendario"), label: "Calendario" },
-  { href: adminPath("/tours"), label: "Tours y salidas" },
-  { href: adminPath("/cabanas"), label: "Cabañas" },
-  { href: adminPath("/temporadas"), label: "Temporadas" },
-  { href: adminPath("/extras"), label: "Extras y actividades" },
-  { href: adminPath("/medios"), label: "Fotos y videos" },
-  { href: adminPath("/contenido"), label: "Contenido del sitio" },
-  { href: adminPath("/mensajes"), label: "Mensajes" },
-  { href: adminPath("/correos"), label: "Correos" },
-  { href: adminPath("/ajustes"), label: "Ajustes" },
+  { href: adminPath(), label: "Resumen", reception: false },
+  { href: adminPath("/reservas"), label: "Reservas", reception: true },
+  { href: adminPath("/calendario"), label: "Calendario", reception: true },
+  { href: adminPath("/tours"), label: "Tours y salidas", reception: false },
+  { href: adminPath("/cabanas"), label: "Cabañas", reception: false },
+  { href: adminPath("/temporadas"), label: "Temporadas", reception: false },
+  { href: adminPath("/extras"), label: "Extras y actividades", reception: false },
+  { href: adminPath("/medios"), label: "Fotos y videos", reception: false },
+  { href: adminPath("/contenido"), label: "Contenido del sitio", reception: false },
+  { href: adminPath("/mensajes"), label: "Mensajes", reception: false },
+  { href: adminPath("/correos"), label: "Correos", reception: false },
+  { href: adminPath("/ajustes"), label: "Ajustes", reception: false },
 ];
 
-/** The links; `pathname` is null while the current URL is not known yet (static shell). */
-export function AdminNavLinks({ pathname }: { pathname: string | null }) {
+/** The links a role can use; `pathname` is null while the current URL is not known yet (static shell). */
+export function AdminNavLinks({ pathname, role }: { pathname: string | null; role: StaffRole }) {
   // The home link only matches itself; the others also match their sub-pages.
   const isActive = (href: string) => pathname !== null && (href === adminPath() ? pathname === href : pathname.startsWith(href));
 
   return (
     <nav className="flex gap-1 overflow-x-auto px-3 pb-3 text-sm lg:flex-col lg:overflow-visible lg:pb-5">
-      {LINKS.map((link) => (
+      {LINKS.filter((link) => role === "admin" || link.reception).map((link) => (
         <Link
           key={link.href}
           href={link.href}
@@ -42,7 +45,7 @@ export function AdminNavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
-/** Reads the URL, so it must render inside `<Suspense>` (with `AdminNavLinks` as fallback). */
-export function AdminNav() {
-  return <AdminNavLinks pathname={usePathname()} />;
+/** Reads the URL, so it must render inside `<Suspense>`. */
+export function AdminNav({ role }: { role: StaffRole }) {
+  return <AdminNavLinks pathname={usePathname()} role={role} />;
 }

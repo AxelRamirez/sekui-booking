@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { addStaff, changeMyPassword, removeStaff, saveSettings } from "@/app/admin/actions/settings";
+import { addStaff, removeStaff, saveSettings } from "@/app/admin/actions/settings";
 import { SubmitButton } from "@/components/admin/buttons";
 import { Checkbox, Field, Flash, LocalizedField, PageHeader, Pill, Section, Skeleton } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -221,7 +221,7 @@ async function SettingsForms({ searchParams }: { searchParams: Promise<Record<st
         </form>
       </Section>
 
-      <Section id="equipo" title="Equipo" hint="Personas que pueden entrar a este panel.">
+      <Section id="equipo" title="Equipo" hint="Personas que pueden entrar a este panel. Cada quien cambia su contraseña en «Mi cuenta».">
         <ul className="mb-6 flex flex-col divide-y divide-line text-sm">
           {staff.map((person) => (
             <li key={person.user_id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
@@ -251,7 +251,7 @@ async function SettingsForms({ searchParams }: { searchParams: Promise<Record<st
                 <Field label="Nombre">
                   <input name="name" className="field" autoComplete="off" />
                 </Field>
-                <Field label="Rol" hint="Recepción usa todo el panel; solo un administrador puede agregar o quitar personas.">
+                <Field label="Rol" hint="Recepción solo ve Reservas y Calendario, y puede crear reservas. Un administrador usa todo el panel.">
                   <select name="role" defaultValue="reception" className="field">
                     <option value="reception">Recepción</option>
                     <option value="admin">Administrador</option>
@@ -269,15 +269,6 @@ async function SettingsForms({ searchParams }: { searchParams: Promise<Record<st
               </div>
             </form>
           )}
-          <form action={changeMyPassword} className="flex flex-col gap-3 rounded-xl border border-line p-4">
-            <p className="text-sm font-semibold">Cambiar mi contraseña</p>
-            <Field label="Nueva contraseña" hint="Mínimo 8 caracteres.">
-              <input name="password" type="password" required minLength={8} className="field" autoComplete="new-password" />
-            </Field>
-            <div>
-              <SubmitButton className="btn btn-outline btn-sm border-line">Cambiar contraseña</SubmitButton>
-            </div>
-          </form>
         </div>
       </Section>
     </div>

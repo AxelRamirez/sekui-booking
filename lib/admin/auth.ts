@@ -35,9 +35,20 @@ export const getAdmin = cache(async (): Promise<AdminUser | null> => {
   return { id: data.user.id, email: row.email, name: row.name, role: row.role === "reception" ? "reception" : "admin" };
 });
 
-/** For pages and Server Actions: the current staff member, or a redirect to the login page. */
+/**
+ * For pages and Server Actions open to the whole team: the current staff
+ * member, or a redirect to the login page. Reception can see bookings and the
+ * calendar and create bookings; everything else needs `requireAdmin`.
+ */
+export async function requireStaff(): Promise<AdminUser> {
+  const staff = await getAdmin();
+  if (!staff) redirect(adminPath("/login"));
+  return staff;
+}
+
+/** For pages and Server Actions that only administrators may use. Reception is sent back to the bookings. */
 export async function requireAdmin(): Promise<AdminUser> {
-  const admin = await getAdmin();
-  if (!admin) redirect(adminPath("/login"));
-  return admin;
+  const staff = await requireStaff();
+  if (staff.role !== "admin") redirect(adminPath("/reservas"));
+  return staff;
 }

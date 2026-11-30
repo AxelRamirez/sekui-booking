@@ -16,12 +16,13 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const { data, error } = await auth.auth.signInWithPassword({ email, password });
   if (error || !data.user) return { status: "error", message: "Correo o contraseña incorrectos." };
 
-  const admin = unwrap(await db().from("admins").select("user_id").eq("user_id", data.user.id).maybeSingle(), "admin lookup");
-  if (!admin) {
+  const staff = unwrap<{ role: string } | null>(await db().from("admins").select("role").eq("user_id", data.user.id).maybeSingle(), "admin lookup");
+  if (!staff) {
     await auth.auth.signOut();
     return { status: "error", message: "Esta cuenta no tiene acceso al panel." };
   }
-  redirect(adminPath());
+  // Reception starts on the bookings; the dashboard is for administrators.
+  redirect(staff.role === "admin" ? adminPath() : adminPath("/reservas"));
 }
 
 export async function signOut(): Promise<void> {
